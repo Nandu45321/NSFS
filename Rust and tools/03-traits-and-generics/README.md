@@ -1,3 +1,3 @@
-# Traits and generics (later)
+# Traits and generics
 
-Not started yet.
+Rust: [`traits.rs`](traits.rs) — documentation: [`traits.tex`](traits.tex)

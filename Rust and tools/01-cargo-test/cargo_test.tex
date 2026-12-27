@@ -1,0 +1,239 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\lstdefinelanguage{Rust}{
+  keywords={fn,let,mut,pub,use,mod,struct,enum,trait,impl,for,in,if,else,match,return,Result,Option,Some,None,Ok,Err,self,Self,where,as,const,type,unsafe,ref,dyn,loop,while,break,continue,true,false},
+  sensitive=true,
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  morestring=[b]",
+}
+\usepackage[hidelinks]{hyperref}
+\lstset{
+  basicstyle=\ttfamily\small,
+  language=Rust,
+  keywordstyle=\color{blue!60!black},
+  commentstyle=\color{gray},
+  stringstyle=\color{red!50!black},
+  frame=single,
+  breaklines=true,
+  showstringspaces=false,
+  columns=fullflexible,
+}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\title{\textbf{Cargo Workspaces, Modules, and \texttt{cargo test}}}
+\author{NSFS --- Rust and tools 01}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+The Rust side of NSFS starts with the tooling: a workspace at the repository
+root, one library crate whose physics can be tested, and binaries that only
+call the library. This note is the documentation of
+\texttt{01-cargo-test/cargo\_test.rs}, the file that demonstrates module
+visibility, the test idioms, and the \texttt{Result}-returning helpers used
+later. Everything here compiles; run \texttt{cargo test} from the repository
+root.
+\end{abstract}
+
+\tableofcontents
+
+\section{The crate layout}
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Path & Role \\
+\midrule
+\texttt{Cargo.toml} (repo root) & workspace manifest, member \texttt{"Rust and tools"} \\
+\texttt{Rust and tools/Cargo.toml} & package \texttt{nsfs}, edition 2024 \\
+\texttt{Rust and tools/src/lib.rs} & library root: modules wired in by \texttt{\#[path]} \\
+\texttt{Rust and tools/src/main.rs} & binary: calls \texttt{nsfs::nalgebra\_approx::demo()} \\
+\texttt{Rust and tools/tests/} & integration tests (external-user view) \\
+\texttt{Rust and tools/0X-*/} & topic module plus its \texttt{.tex} documentation \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The \texttt{\#[path]} attribute is what lets the topic files live next to their
+notes instead of in \texttt{src/}:
+
+\begin{lstlisting}
+#[path = "../01-cargo-test/cargo_test.rs"]
+pub mod cargo_test;
+\end{lstlisting}
+
+The workspace root manifest:
+\begin{lstlisting}
+[workspace]
+resolver = "2"
+members = ["Rust and tools"]
+\end{lstlisting}
+
+\section{The commands and when to use them}
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Command & Meaning \\
+\midrule
+\texttt{cargo check} & type-check only; the fast inner loop \\
+\texttt{cargo build} & compile a debug binary \\
+\texttt{cargo run} & build and run \texttt{src/main.rs} \\
+\texttt{cargo test} & unit + integration + doc tests \\
+\texttt{cargo test cargo\_test} & run tests whose name matches \\
+\texttt{cargo test -- --nocapture} & show stdout of passing tests \\
+\texttt{cargo test --release} & optimised; use for numerics \\
+\texttt{cargo clippy --all-targets} & lints, catches real mistakes \\
+\texttt{cargo fmt} & canonical formatting \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\texttt{cargo check} after each edit, \texttt{cargo test} before each commit,
+\texttt{--release} whenever a number is measured (debug builds are 10--50$\times$
+slower).
+
+\section{Library versus binary}
+
+The rule for NSFS: \emph{physics goes in the library (\texttt{src/lib.rs}),
+binaries only call it}. The library is what tests and the future GUI can
+import; a \texttt{main.rs} that contains physics cannot be tested from an
+external integration test. The binary here is four lines:
+
+\begin{lstlisting}
+fn main() {
+    nsfs::nalgebra_approx::demo();
+}
+\end{lstlisting}
+
+\section{Modules and visibility}
+
+A module is a namespace and a visibility boundary. In \texttt{cargo\_test.rs}:
+\begin{itemize}
+  \item \texttt{pub fn mean} and \texttt{pub enum ValueError} are the public
+        interface;
+  \item \texttt{fn validate\_pair} is private to the module and is used only by
+        \texttt{safe\_divide};
+  \item \texttt{\#[cfg(test)] mod tests} is compiled only for
+        \texttt{cargo test}; the shipped binary does not contain it.
+\end{itemize}
+
+Visibility is per item: \texttt{pub} on a struct does not make its fields
+public, and a public item inside a private module is reachable only through a
+public path. \texttt{use} brings names into scope locally; it imports, it does
+not re-export.
+
+\section{The error type}
+
+\texttt{ValueError} is a dedicated enum, not a string:
+\begin{lstlisting}
+#[derive(Debug, Clone, PartialEq)]
+pub enum ValueError { Empty, NotFinite, Negative }
+\end{lstlisting}
+Then \texttt{Display} and \texttt{std::error::Error} are implemented by hand.
+That is all that \texttt{?} needs to convert a \texttt{ValueError} into a
+\texttt{Box<dyn Error>}; inside the tests it propagates through a test that
+returns \texttt{Result<(), ValueError>}.
+
+\begin{lstlisting}
+pub fn mean(xs: &[f64]) -> Result<f64, ValueError> {
+    if xs.is_empty() { return Err(ValueError::Empty); }
+    if xs.iter().any(|x| !x.is_finite()) { return Err(ValueError::NotFinite); }
+    let mut sum = 0.0_f64;
+    for x in xs { sum += *x; }
+    Ok(sum / xs.len() as f64)
+}
+\end{lstlisting}
+
+A slice (\texttt{\&[f64]}) is taken rather than \texttt{Vec<f64>}, so any
+caller can pass a vector, an array or a sub-slice without cloning.
+
+\section{The test idioms in this file}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Idiom & Test in the file & Checks \\
+\midrule
+\texttt{\#[test]} & \texttt{mean\_is\_arithmetic} & the normal case \\
+\texttt{assert\_eq!} & \texttt{mean\_reports\_empty\_input} & exact comparison \\
+\texttt{assert!} + tolerance & \texttt{mean\_of\_floats\_uses\_a\_tolerance} & computed floats \\
+\texttt{matches!} & \texttt{sqrt\_positive\_rejects\_negative} & error variant \\
+\texttt{\#[should\_panic]} & \texttt{divide\_by\_zero\_panics} & panic message \\
+\texttt{Result<(), \_} > & \texttt{test\_returning\_result} & \texttt{?} propagation \\
+\texttt{\#[ignore]} & \texttt{ignored\_by\_default} & opt-in slow test \\
+doc test & the \texttt{///} examples & public API docs \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Note that floats are never compared with \texttt{==}: the third test uses
+\texttt{(m - 0.2).abs() < 1e-12}, with the tolerance chosen from
+\texttt{Numerics/03}. Only \texttt{\#[should\_panic(expected = "...")]} checks
+the message, so a panic in the wrong place is a failure.
+
+\section{Where tests live}
+
+\begin{itemize}
+  \item \textbf{Unit tests} in the same file, inside
+        \texttt{\#[cfg(test)] mod tests}: they can see private items, and the
+        compiler runs them alongside the code they test.
+  \item \textbf{Integration tests} in \texttt{tests/} at the crate root: they
+        can only use the public API; see
+        \texttt{tests/cargo\_test\_integration.rs}.
+  \item \textbf{Doc tests} in \texttt{///} comments: they are compiled and run
+        by \texttt{cargo test}; they fail if the example is wrong.
+\end{itemize}
+
+The integration test accesses the library from outside:
+\begin{lstlisting}
+use nsfs::cargo_test::{mean, safe_divide, sqrt_positive, ValueError};
+
+#[test]
+fn mean_through_the_public_api() {
+    let m = mean(&[10.0, 20.0, 30.0]).unwrap();
+    assert!((m - 20.0).abs() < 1e-12);
+}
+\end{lstlisting}
+
+\section{Results}
+
+Running \texttt{cargo test} at the repository root gives
+30 unit tests (1 ignored), 3 integration tests, and 5 doc tests, all passing.
+Add \texttt{--features rayon-demo} for the Rayon module and
+\texttt{--features wgpu-demo} for the GPU module.
+
+\section{Pitfalls}
+
+\begin{enumerate}[label=(\arabic*)]
+  \item \texttt{assert\_eq!} on \texttt{f64} is a bug unless the values are
+        exactly representable; use a tolerance.
+  \item A test that returns \texttt{Result} must end in \texttt{Ok(())}; a
+        missing \texttt{Ok} is a compile error, which is the good outcome.
+  \item \texttt{\#[ignore]} tests do not run in CI unless you pass
+        \texttt{--ignored}; document why a test is ignored.
+  \item Tests use only public items in integration tests; forgetting
+        \texttt{pub} shows up as a compile error in \texttt{tests/}, not in
+        the lib.
+  \item Do not put physics in \texttt{main.rs} to avoid the visibility rules:
+        the library must be the testable unit.
+\end{enumerate}
+
+\section{Where this sits in NSFS}
+
+This file is the foundation for every later note: the test harness, the
+\texttt{Result} conventions and the module layout are reused unchanged by
+\texttt{ownership}, \texttt{traits}, \texttt{nalgebra\_approx},
+\texttt{rayon\_demo} and \texttt{wgpu\_demo}.
+
+\end{document}

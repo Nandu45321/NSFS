@@ -1,0 +1,175 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\lstdefinelanguage{Rust}{
+  keywords={fn,let,mut,pub,use,mod,struct,enum,trait,impl,for,in,if,else,match,return,Result,Option,Some,None,Ok,Err,self,Self,where,as,const,type,unsafe,ref,dyn,loop,while,break,continue,true,false},
+  sensitive=true,
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  morestring=[b]",
+}
+\usepackage[hidelinks]{hyperref}
+\lstset{
+  basicstyle=\ttfamily\small,
+  language=Rust,
+  keywordstyle=\color{blue!60!black},
+  commentstyle=\color{gray},
+  stringstyle=\color{red!50!black},
+  frame=single,
+  breaklines=true,
+  showstringspaces=false,
+  columns=fullflexible,
+}
+\newtheorem{example}{Example}[section]
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\title{\textbf{rayon}}
+\author{NSFS --- Rust and tools 05}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Documentation of \texttt{05-rayon/rayon\_demo.rs}, behind the feature
+\texttt{rayon-demo}. The module shows the parallel iterator surface
+(\texttt{par\_iter}, \texttt{par\_iter\_mut}, \texttt{par\_chunks}), explicit
+thread-pool control, and the determinism problem: floating-point addition is
+not associative, so a parallel sum must be given a fixed decomposition and a
+fixed combine order if two runs are to produce the same bits.
+\end{abstract}
+
+\tableofcontents
+
+\section{When parallelism is worth it}
+
+Parallel work must be large enough to pay for thread scheduling. A hydrogen
+matrix with a few dozen splines is microseconds of work: Rayon makes it
+slower. The places it starts to matter are
+\begin{itemize}
+  \item parameter scans: many $\ell$, $n$, or potentials at once;
+  \item many time steps in parallel (\texttt{Physics/06});
+  \item large 3D fields (the fluid graph).
+\end{itemize}
+Skip Rayon until profiling shows a slow loop. Enable the feature with
+\texttt{cargo test --features rayon-demo}.
+
+\section{The parallel iterator API}
+
+\begin{lstlisting}
+pub fn parallel_sum(xs: &[f64]) -> f64 { xs.par_iter().sum() }
+
+pub fn scale_parallel(xs: &mut [f64], factor: f64) {
+    xs.par_iter_mut().for_each(|x| *x *= factor);
+}
+
+pub fn map_parallel(xs: &[f64], f: impl Fn(f64) -> f64 + Sync) -> Vec<f64> {
+    xs.par_iter().map(|&x| f(x)).collect()
+}
+\end{lstlisting}
+\texttt{par\_iter} replaces \texttt{iter} for the adaptors that support it
+(\texttt{map}, \texttt{filter}, \texttt{sum}, \texttt{collect}, \ldots);
+\texttt{par\_iter\_mut} yields mutable references for in-place updates. The
+closure must be \texttt{Send}/\texttt{Sync} as appropriate.
+
+\section{Fixed thread pools}
+
+\begin{lstlisting}
+pub fn with_threads<R, F>(threads: usize, f: F) -> R
+where
+    R: Send,
+    F: FnOnce() -> R + Send,
+{
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(threads)
+        .build()
+        .expect("thread pool")
+        .install(f)
+}
+\end{lstlisting}
+The global pool defaults to the number of logical cores; for reproducible
+benchmarks and tests, build an explicit pool. The tests run the same
+computation under 1 and 8 threads and compare the results bit for bit.
+
+\section{The determinism problem}
+
+Floating-point addition is not associative (\texttt{Numerics/01}):
+\[
+  (a+b)+c \ne a+(b+c) .
+\]
+Rayon's \texttt{par\_iter().sum()} may combine in a tree whose shape depends on
+how the work was split, so the last bits can differ between runs and thread
+counts. That is unacceptable for regression tests that hash outputs.
+
+\subsection{A fixed decomposition}
+
+\begin{lstlisting}
+pub fn deterministic_sum(xs: &[f64], chunk_len: usize) -> f64 {
+    assert!(chunk_len > 0, "chunk_len must be positive");
+    let partials: Vec<f64> = xs
+        .par_chunks(chunk_len)
+        .map(|chunk| {
+            let mut s = 0.0;
+            for x in chunk { s += *x; }
+            s
+        })
+        .collect();          // indexed collect preserves chunk order
+    let mut total = 0.0;
+    for p in partials { total += p; }
+    total
+}
+\end{lstlisting}
+The split is fixed by \texttt{chunk\_len}, each chunk is summed serially in
+index order, \texttt{collect} preserves chunk order, and the final combine is
+a fixed left-to-right loop. Thread scheduling no longer enters the arithmetic.
+The price is \texttt{chunk\_len} as a parameter: determinism means ``same
+chunk size, same bits'', and changing it can change the result.
+
+\begin{example}[One case where chunking changes the answer]
+The vector $[10^{16}, 1,1,\dots,1]$ with sixteen ones:
+\begin{itemize}
+  \item chunk length $1$: each one is added to $10^{16}$ separately and rounds
+        away; result $10^{16}$;
+  \item chunk length $2$: the ones add in pairs ($2,2,\dots$) before meeting
+        $10^{16}$; result $10^{16}+16$.
+\end{itemize}
+The test asserts both. Same data, fixed code---the only difference is the
+chunking.
+\end{example}
+
+\section{Tests and results}
+
+The six feature-gated tests check: exact agreement of \texttt{par\_iter} with
+the serial sum on representable integers; bit-identical results of
+\texttt{deterministic\_sum} across 1 and 8 threads; the chunking example; the
+in-place \texttt{par\_iter\_mut} scaling; order preservation of
+\texttt{map\_parallel}; and a larger benchmark-like instance where thread
+counts differ but the bits do not.
+
+\section{Pitfalls}
+
+\begin{enumerate}[label=(\arabic*)]
+  \item Do not use atomics to accumulate floats; the order is data-dependent
+        and the result is not reproducible.
+  \item \texttt{par\_iter().sum()} is fine for a quick speed-up but not for a
+        golden-value test; use the deterministic variant there.
+  \item A parallel closure must not capture \texttt{\&mut} data; collect or
+        use \texttt{par\_iter\_mut}.
+  \item Rayon does not help tiny problems; measure first.
+  \item Nested pools (Rayon inside Rayon) can oversubscribe; use the outer
+        pool.
+\end{enumerate}
+
+\section{Where this sits in NSFS}
+
+Parallelism is opt-in through the feature flag. The deterministic-sum pattern
+is the one to copy whenever a reduction feeds a test or a stored result; the
+Rayon thread pool size must be fixed for benchmarking the solver later.
+
+\end{document}

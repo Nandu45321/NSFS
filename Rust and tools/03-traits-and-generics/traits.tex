@@ -1,0 +1,202 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\lstdefinelanguage{Rust}{
+  keywords={fn,let,mut,pub,use,mod,struct,enum,trait,impl,for,in,if,else,match,return,Result,Option,Some,None,Ok,Err,self,Self,where,as,const,type,unsafe,ref,dyn,loop,while,break,continue,true,false},
+  sensitive=true,
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  morestring=[b]",
+}
+\usepackage[hidelinks]{hyperref}
+\lstset{
+  basicstyle=\ttfamily\small,
+  language=Rust,
+  keywordstyle=\color{blue!60!black},
+  commentstyle=\color{gray},
+  stringstyle=\color{red!50!black},
+  frame=single,
+  breaklines=true,
+  showstringspaces=false,
+  columns=fullflexible,
+}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\title{\textbf{Traits, Generics, and Operator Overloading}}
+\author{NSFS --- Rust and tools 03}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Documentation of \texttt{03-traits-and-generics/traits.rs}. The note
+introduces traits as shared behaviour, implements two real abstractions used
+later in the solver---\texttt{Potential} and \texttt{Basis}---shows generic
+functions with trait bounds against trait objects, covers the common derives
+and \texttt{Display}/\texttt{Default}, and implements operator overloading for
+a small complex type. The guiding rule: write concrete code first, introduce
+a trait when a second implementation exists.
+\end{abstract}
+
+\tableofcontents
+
+\section{Why traits here}
+
+A trait is a set of methods a type promises to provide. In NSFS two abstractions
+earn a trait because each has two implementations already:
+\begin{itemize}
+  \item \texttt{Potential}: \texttt{Coulomb} and \texttt{SoftCoulomb} (finite
+        proton later);
+  \item \texttt{Basis}: \texttt{PolynomialBasis} and \texttt{StepBasis}
+        (B-splines later).
+\end{itemize}
+If you have only one implementation, use a concrete type; abstraction before
+the second case is wasted flexibility.
+
+\section{The \texttt{Potential} trait}
+
+\begin{lstlisting}
+pub trait Potential {
+    fn value(&self, r: f64) -> f64;
+    fn name(&self) -> &'static str { "unnamed potential" }  // default
+    fn force(&self, r: f64) -> f64 {                         // default
+        let h = 1e-6;
+        -(self.value(r + h) - self.value(r - h)) / (2.0 * h)
+    }
+}
+\end{lstlisting}
+
+Default methods keep new implementations short; \texttt{Coulomb} overrides
+\texttt{force} with the analytic $\mathrm{d}/\mathrm{d}r(-Z/r) = Z/r^2$, which
+is both faster and exact:
+
+\begin{lstlisting}
+pub struct Coulomb { pub z: f64 }
+impl Potential for Coulomb {
+    fn value(&self, r: f64) -> f64 { -self.z / r }
+    fn name(&self) -> &'static str { "Coulomb" }
+    fn force(&self, r: f64) -> f64 { self.z / (r * r) }
+}
+\end{lstlisting}
+
+\texttt{SoftCoulomb} uses the finite-size stand-in
+$V(r) = -Z/\sqrt{r^2+a^2}$; the test checks that as $a\to0$ it meets the point
+Coulomb potential. The \texttt{Default} impl gives $Z=1$.
+
+\section{The \texttt{Basis} trait and two implementations}
+
+\begin{lstlisting}
+pub trait Basis {
+    fn len(&self) -> usize;
+    fn is_empty(&self) -> bool { self.len() == 0 }
+    fn eval(&self, x: f64) -> Vec<f64>;
+}
+\end{lstlisting}
+
+\texttt{PolynomialBasis \{ n \}} returns $1,x,x^2,\dots$; \texttt{StepBasis}
+returns a one-hot vector on $n$ equal intervals of $[0,1]$. Both are behind
+the trait, so the caller does not care which is used. The B-spline basis of
+\texttt{Math/03} will implement the same trait.
+
+\section{Static versus dynamic dispatch}
+
+\begin{lstlisting}
+// static dispatch: monomorphised per concrete type
+pub fn potential_at<P: Potential>(p: &P, r: f64) -> f64 { p.value(r) }
+
+// dynamic dispatch: one function, vtable call
+pub fn describe_potential(p: &dyn Potential) -> String {
+    format!("{}: V(1) = {:.6}", p.name(), p.value(1.0))
+}
+\end{lstlisting}
+
+Use generics in kernels (inlinable, no vtable), and \texttt{\&dyn Trait} when
+the concrete type is only known at runtime---for example a
+\texttt{Vec<Box<dyn Potential>>} that mixes Coulomb and soft Coulomb. The test
+builds exactly such a list.
+
+\section{Closures as arguments}
+
+\begin{lstlisting}
+pub fn trapezoid<F: Fn(f64) -> f64>(f: F, a: f64, b: f64, n: usize) -> f64 {
+    ...
+}
+\end{lstlisting}
+\texttt{F: Fn(f64) -> f64} accepts a function item or a closure; it is the
+trait bound that lets the solver take ``the potential'' without knowing
+whether it is a struct or a closure. The test integrates $x^2$ on $[0,3]$ to
+$9$ within $10^{-9}$.
+
+\section{Common traits and derives}
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Trait & Where used in this file \\
+\midrule
+\texttt{Debug} & \texttt{\#[derive]} on every public type \\
+\texttt{Clone}, \texttt{Copy} & potentials and \texttt{Complex} \\
+\texttt{PartialEq} & assertions in tests \\
+\texttt{Default} & \texttt{Coulomb}, \texttt{Complex} \\
+\texttt{Display} & \texttt{Complex} prints \texttt{a+bi} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+These are the traits \texttt{println!("{:?}", x)} and tests need; deriving
+them is one line and should be done unless there is a reason not to.
+
+\section{Operator overloading: the complex type}
+
+A minimal \texttt{Complex \{ re, im \}} implements \texttt{Add}, \texttt{Sub},
+\texttt{Mul}, \texttt{Neg}:
+\begin{lstlisting}
+impl Mul for Complex {
+    type Output = Self;
+    fn mul(self, o: Self) -> Self {
+        Self::new(self.re * o.re - self.im * o.im,
+                  self.re * o.im + self.im * o.re)
+    }
+}
+\end{lstlisting}
+The test checks $(1+2i)(3-i)=5+5i$, the norm, and the \texttt{Display}
+formatting for positive and negative imaginary parts. The real complex type
+for the Dirac stage is \texttt{nalgebra::Complex<f64>}
+(\texttt{nalgebra\_approx.tex}); this one exists to show how the operator
+traits are implemented.
+
+\section{Tests and results}
+
+Eight unit tests cover the Coulomb values and analytic force, the soft limit,
+static/dynamic dispatch agreement, closure arguments, complex arithmetic and
+display, and the two basis implementations. All pass.
+
+\section{Pitfalls}
+
+\begin{enumerate}[label=(\arabic*)]
+  \item Do not add a trait for one implementation; wait for the second.
+  \item Default methods must not hide a wrong default: \texttt{force} is only
+        a numerical derivative and is overridden by \texttt{Coulomb}.
+  \item Static dispatch with large generic functions can bloat the binary;
+        dynamic dispatch is the fallback for heterogeneous collections.
+  \item \texttt{Display} and \texttt{Debug} are different; do not use
+        \texttt{Debug} for user-facing output.
+  \item Operator traits take \texttt{self} by value; for \texttt{Copy} types
+        that is free, for large types implement them on references instead.
+\end{enumerate}
+
+\section{Where this sits in NSFS}
+
+\texttt{Potential} becomes the interface for the Hamiltonian potential;
+\texttt{Basis} for the B-spline space; the closure pattern is the
+\texttt{trapezoid} (and later quadrature) interface; \texttt{Complex} is the
+preview of the spinor arithmetic.
+
+\end{document}

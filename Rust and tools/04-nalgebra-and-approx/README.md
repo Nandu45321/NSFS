@@ -1,3 +1,3 @@
-# nalgebra (matrices and eigen solver), approx (float comparison in tests)
+# nalgebra and approx
 
-Not started yet.
+Rust: [`nalgebra_approx.rs`](nalgebra_approx.rs) — documentation: [`nalgebra_approx.tex`](nalgebra_approx.tex)

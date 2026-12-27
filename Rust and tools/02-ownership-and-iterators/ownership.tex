@@ -1,0 +1,262 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\lstdefinelanguage{Rust}{
+  keywords={fn,let,mut,pub,use,mod,struct,enum,trait,impl,for,in,if,else,match,return,Result,Option,Some,None,Ok,Err,self,Self,where,as,const,type,unsafe,ref,dyn,loop,while,break,continue,true,false},
+  sensitive=true,
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  morestring=[b]",
+}
+\usepackage[hidelinks]{hyperref}
+\lstset{
+  basicstyle=\ttfamily\small,
+  language=Rust,
+  keywordstyle=\color{blue!60!black},
+  commentstyle=\color{gray},
+  stringstyle=\color{red!50!black},
+  frame=single,
+  breaklines=true,
+  showstringspaces=false,
+  columns=fullflexible,
+}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\title{\textbf{Ownership, Borrowing, Slices, Iterators, and \texttt{Result}}}
+\author{NSFS --- Rust and tools 02}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This note documents \texttt{02-ownership-and-iterators/ownership.rs}. It
+covers the parts of the ownership model that the physics code exercises:
+move versus copy, the slice signature, disjoint mutable borrows, the
+iterator/closure style that replaces index loops, fallible sorting, the
+lifetime annotation, and a flat 2D grid. Every construct listed here is
+present in the module and exercised by its tests.
+\end{abstract}
+
+\tableofcontents
+
+\section{Ownership in one page}
+
+\begin{lstlisting}
+// f64 is Copy: both bindings stay alive.
+let a = 1.5_f64;
+let b = a;
+assert_eq!(a + b, 3.0);
+
+// Vec is not Copy: `into_iter` consumes it.
+let v = vec![1.0, 2.0, 3.0];
+let w = v.clone();      // explicit clone if you still need v
+assert_eq!(consume(v), 6.0);
+assert_eq!(w.len(), 3);
+\end{lstlisting}
+
+Rules the compiler enforces:
+\begin{enumerate}[label=(\arabic*)]
+  \item every value has one owner; passing it by value moves it;
+  \item \texttt{Copy} types (\texttt{f64}, \texttt{usize}, \ldots) are copied
+        instead of moved;
+  \item you may have many shared references \texttt{\&T} \emph{or} one
+        mutable reference \texttt{\&mut T}, not both;
+  \item a reference is valid for a lifetime that the compiler checks, and the
+        return reference of a function must be tied to an input lifetime.
+\end{enumerate}
+
+When the compiler rejects a program, the message names the owner and the
+borrow: reading it is the lesson.
+
+\section{Slices: the signature every function should use}
+
+\begin{lstlisting}
+pub fn consume(xs: Vec<f64>) -> f64 { xs.into_iter().sum() }
+
+#[allow(clippy::ptr_arg)]
+pub fn sum_borrowed(xs: &Vec<f64>) -> f64 { xs.iter().sum() }
+
+pub fn sum_slice(xs: &[f64]) -> f64 { xs.iter().sum() }
+\end{lstlisting}
+
+\texttt{\&[f64]} is a pointer plus a length; a \texttt{Vec<f64>} coerces to it,
+an array \texttt{[f64; N]} coerces to it, and a sub-slice \texttt{\&v[1..]}
+is one. The test passes the same function a vector, an array and a slice:
+
+\begin{lstlisting}
+assert_eq!(sum_slice(&v), 6.0);
+assert_eq!(sum_slice(&arr), 9.0);
+assert_eq!(sum_slice(&v[1..]), 5.0);
+\end{lstlisting}
+
+The \texttt{\#[allow(clippy::ptr\_arg)]} on \texttt{sum\_borrowed} is
+deliberate: clippy is right that \texttt{\&Vec} is worse, and the function is
+kept only to show the contrast.
+
+\section{Unique borrowing and \texttt{split\_at\_mut}}
+
+Mutating through an exclusive reference:
+\begin{lstlisting}
+pub fn scale_in_place(xs: &mut [f64], factor: f64) {
+    for x in xs.iter_mut() { *x *= factor; }
+}
+\end{lstlisting}
+Two mutable halves of one slice are legal because the compiler can see they
+are disjoint:
+\begin{lstlisting}
+pub fn scale_halves(xs: &mut [f64], factor: f64) {
+    let mid = xs.len() / 2;
+    let (left, right) = xs.split_at_mut(mid);
+    for x in left.iter_mut().chain(right.iter_mut()) { *x *= factor; }
+}
+\end{lstlisting}
+The two halves do not alias, so the borrow checker accepts both; this pattern
+is the basis of in-place Gauss--Seidel sweeps and chunked parallelism later.
+
+\section{Indexing, bounds checks, and \texttt{get}}
+
+\texttt{xs[i]} panics when \texttt{i} is out of range. \texttt{get} returns
+\texttt{Option}:
+\begin{lstlisting}
+pub fn safe_get(xs: &[f64], i: usize) -> Option<f64> {
+    xs.get(i).copied()
+}
+\end{lstlisting}
+In kernels the index is checked once, outside the loop, and unchecked access
+is a deliberate, documented decision. In the public API use \texttt{get}, as
+the \texttt{FlatGrid} methods below do.
+
+\section{Iterators and closures}
+
+The module uses iterator chains wherever an index loop would obscure the
+intent. The operators that appear:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Method & Effect \\
+\midrule
+\texttt{iter()}, \texttt{iter\_mut()} & borrow elements \\
+\texttt{map(f)} & transform each item \\
+\texttt{filter(p)} & keep items where the predicate is true \\
+\texttt{zip(other)} & pair elements, stopping at the shorter \\
+\texttt{enumerate()} & attach the index \\
+\texttt{sum()}, \texttt{collect()} & consume the iterator \\
+\texttt{fold(init, f)} & general accumulation \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Two examples:
+\begin{lstlisting}
+pub fn sum_of_squares_above(xs: &[f64], threshold: f64) -> f64 {
+    xs.iter().filter(|&&x| x >= threshold).map(|&x| x * x).sum()
+}
+
+pub fn local_minima(xs: &[f64]) -> Vec<usize> {
+    xs.iter().enumerate()
+        .filter(|&(i, v)| i > 0 && i + 1 < xs.len()
+            && *v < xs[i - 1] && *v < xs[i + 1])
+        .map(|(i, _)| i)
+        .collect()
+}
+\end{lstlisting}
+
+Closures are the arguments: \texttt{|\&x| x >= threshold} is a closure that
+captures \texttt{threshold} by reference. The edition-2024 pattern in
+\texttt{local\_minima} is worth noting: matching a reference to a tuple with
+\texttt{|\&(i, v)|} binds \texttt{i: usize} and \texttt{v: \&f64} without an
+explicit dereference; the older \texttt{|(i, \&v)|} form is rejected.
+
+\section{\texttt{Option}, \texttt{Result}, and fallible sorting}
+
+\texttt{Option<T>} models ``might be absent'' (the \texttt{get} methods);
+\texttt{Result<T, E>} models ``might fail with a reason''. Both have
+\texttt{?} for propagation, \texttt{map}, \texttt{unwrap\_or}, and combinators.
+
+\texttt{f64} is not \texttt{Ord} because of NaN. The module makes the choice
+explicit:
+\begin{lstlisting}
+pub fn sorted_copy(xs: &[f64]) -> Result<Vec<f64>, &'static str> {
+    if xs.iter().any(|x| x.is_nan()) { return Err("cannot sort NaN"); }
+    let mut v = xs.to_vec();
+    v.sort_by(|a, b| a.partial_cmp(b).expect("NaN checked above"));
+    Ok(v)
+}
+\end{lstlisting}
+\texttt{partial\_cmp} returns \texttt{Option<Ordering>}; \texttt{expect} is
+acceptable here only because the NaN case was already excluded.
+
+\section{Lifetimes}
+
+\begin{lstlisting}
+#[allow(clippy::needless_lifetimes)]
+pub fn first_word<'a>(s: &'a str) -> &'a str {
+    match s.find(char::is_whitespace) {
+        Some(i) => &s[..i],
+        None => s,
+    }
+}
+\end{lstlisting}
+The annotation says: the returned reference lives as long as the input. The
+compiler would elide the lifetime here, but the explicit form is the one that
+matters when there are two inputs---then a lifetime error appears until you
+say which input the output borrows from. \texttt{String}, \texttt{\&str} and
+slices all use this rule.
+
+\section{Flat 2D storage}
+
+\begin{lstlisting}
+pub struct FlatGrid { data: Vec<f64>, nx: usize, ny: usize }
+
+impl FlatGrid {
+    fn idx(&self, i: usize, j: usize) -> usize { j * self.nx + i }
+    pub fn get(&self, i: usize, j: usize) -> Option<f64> { ... }
+    pub fn get_mut(&mut self, i: usize, j: usize) -> Option<&mut f64> { ... }
+    pub fn row(&self, j: usize) -> Option<&[f64]> { ... }
+}
+\end{lstlisting}
+
+Row-major flattened storage gives one allocation and contiguous rows; a
+\texttt{Vec<Vec<f64>>} costs a pointer chase per row and is harder to pass to
+the GPU. The index arithmetic is kept in the private \texttt{idx}; the public
+API is bounds-checked. The tests check the row-major order: \texttt{get(1,0)}
+is \texttt{1.0} for a 3-column grid filled sequentially.
+
+\section{Tests and results}
+
+The unit tests cover: copy versus move, slices, in-place scaling and
+\texttt{split\_at\_mut}, lifetimes, safe access, iterator chains, fallible
+sorting, flat-grid indexing and closure-based mapping. All pass under
+\texttt{cargo test}.
+
+\section{Pitfalls}
+
+\begin{enumerate}[label=(\arabic*)]
+  \item Do not compare floats with \texttt{==}; use a tolerance
+        (\texttt{Numerics/03}).
+  \item \texttt{zip} silently stops at the shorter iterator; assert equal
+        lengths at the API boundary.
+  \item Indexing with \texttt{[]} panics; in kernels check bounds once and
+        document the choice.
+  \item Prefer \texttt{\&[T]} to \texttt{\&Vec<T>} in every public signature.
+  \item Do not clone to satisfy the borrow checker without asking why it was
+        needed; often \texttt{split\_at\_mut} or a different signature is the
+        real fix.
+\end{enumerate}
+
+\section{Where this sits in NSFS}
+
+The slice style is what the solvers take; the flat grid is the layout of the
+later 3D field; the iterator sums are the deterministic reductions that
+\texttt{rayon\_demo} makes parallel; the error conventions are reused by every
+module.
+
+\end{document}

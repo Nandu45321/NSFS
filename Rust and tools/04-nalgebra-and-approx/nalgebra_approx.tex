@@ -1,0 +1,218 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\lstdefinelanguage{Rust}{
+  keywords={fn,let,mut,pub,use,mod,struct,enum,trait,impl,for,in,if,else,match,return,Result,Option,Some,None,Ok,Err,self,Self,where,as,const,type,unsafe,ref,dyn,loop,while,break,continue,true,false},
+  sensitive=true,
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  morestring=[b]",
+}
+\usepackage[hidelinks]{hyperref}
+\lstset{
+  basicstyle=\ttfamily\small,
+  language=Rust,
+  keywordstyle=\color{blue!60!black},
+  commentstyle=\color{gray},
+  stringstyle=\color{red!50!black},
+  frame=single,
+  breaklines=true,
+  showstringspaces=false,
+  columns=fullflexible,
+}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\title{\textbf{nalgebra and approx}}
+\author{NSFS --- Rust and tools 04}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Documentation of \texttt{04-nalgebra-and-approx/nalgebra\_approx.rs}. It covers
+the subset of \texttt{nalgebra} used by the solver: dynamic matrices and
+vectors, element-wise versus matrix operations, transposes and views,
+\texttt{SymmetricEigen} with the mandatory sorting, \texttt{Cholesky} as both a
+factorisation and a positive-definiteness test, the hand-written Cholesky
+reduction of $Hc=ESc$ checked against the library, \texttt{Complex<f64>}, and
+the \texttt{approx} assertions with tolerances derived from \texttt{Numerics/03}.
+\end{abstract}
+
+\tableofcontents
+
+\section{Version and setup}
+
+The crate pins \texttt{nalgebra = "0.35.0"} and uses
+\texttt{approx = "0.5"} as a dev-dependency. \texttt{nalgebra} re-exports
+\texttt{Complex<f64>}. The API is checked by compilation, not by memory: run
+\texttt{cargo check} after every edit.
+
+\begin{lstlisting}
+[dependencies]
+nalgebra = "0.35.0"
+[dev-dependencies]
+approx = "0.5"
+\end{lstlisting}
+
+\section{Dynamic matrices and vectors}
+
+\begin{lstlisting}
+let a = DMatrix::from_row_slice(2, 2, &[1.0, 2.0, 3.0, 4.0]);
+let v = nalgebra::DVector::from_vec(vec![1.0, 2.0, 3.0]);
+a[(0, 0)]; a[(1, 1)];            // (row, col) indexing
+DMatrix::<f64>::identity(2, 2);
+DMatrix::<f64>::zeros(3, 1);
+\end{lstlisting}
+
+\texttt{DMatrix} is dynamic in both dimensions; the fixed-size types
+(\texttt{Matrix2}, \texttt{SVector}) avoid allocation and are better for small
+blocks. The solver uses dynamic types because the number of B-splines is a
+runtime parameter.
+
+\section{Element-wise versus matrix operations}
+
+\begin{lstlisting}
+let mm = &a * &b;              // matrix multiplication
+let ew = a.component_mul(&b);  // element-wise product
+\end{lstlisting}
+The multiplication operator is matrix multiplication; element-wise is
+\texttt{component\_mul}. Mixing them up is the most common silent bug with
+this crate.
+
+Transpose and block views:
+\begin{lstlisting}
+let t = a.transpose();
+let corner = a.view((0, 0), (2, 1)).into_owned();
+\end{lstlisting}
+A view borrows the original; \texttt{into\_owned} copies it out.
+
+\section{Symmetric eigenproblems and sorting}
+
+\texttt{SymmetricEigen::new(m)} returns eigenvalues and eigenvectors with the
+eigenvectors as \textbf{columns}. The eigenvalues are in an unspecified order:
+\begin{lstlisting}
+pub fn sorted_symmetric_eigen(m: &DMatrix<f64>) -> (Vec<f64>, DMatrix<f64>) {
+    let se = SymmetricEigen::new(m.clone());
+    let n = se.eigenvalues.len();
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by(|&a, &b| se.eigenvalues[a]
+        .partial_cmp(&se.eigenvalues[b]).unwrap());
+    let vals = order.iter().map(|&i| se.eigenvalues[i]).collect();
+    let vecs = DMatrix::from_fn(se.eigenvectors.nrows(), n, |r, c| {
+        se.eigenvectors[(r, order[c])]
+    });
+    (vals, vecs)
+}
+\end{lstlisting}
+Sorting must permute the eigenvector columns the same way. The test verifies
+$Mv=\lambda v$ for every sorted pair.
+
+\section{Cholesky: factorisation, solve, and the failure test}
+
+\begin{lstlisting}
+let chol = s.clone().cholesky()?;   // None if S is not positive definite
+let l = chol.l();                   // Cholesky::l() returns the factor by value
+let l_inv = l.try_inverse()?;
+\end{lstlisting}
+\(\texttt{cholesky()}\rightarrow\texttt{Option}\) is the positive-definiteness
+test. For $S=\begin{pmatrix}4&2\\2&3\end{pmatrix}$ the test checks
+$LL^{\mathsf T}=S$ and solves $Sx=(1,1)^{\mathsf T}$ getting
+$(1/8,1/4)$---the worked example of \texttt{Math/02}. A matrix such as
+$\begin{pmatrix}1&2\\2&1\end{pmatrix}$ returns \texttt{None} and is tested.
+
+\section{The generalized problem, hand against library}
+
+The function \texttt{generalized\_eigen} implements the reduction of
+\texttt{Math/02}:
+\begin{lstlisting}
+let chol = s.clone().cholesky()?;
+let l = chol.l();
+let l_inv = l.try_inverse()?;
+let h_prime = &l_inv * h * l_inv.transpose();
+let (vals, vecs_prime) = sorted_symmetric_eigen(&h_prime);
+let c = l_inv.transpose() * vecs_prime;   // c = L^{-T} c'
+Some((vals, c))
+\end{lstlisting}
+For
+$H=\begin{pmatrix}3&1\\1&3\end{pmatrix}$,
+$S=\begin{pmatrix}2&1\\1&2\end{pmatrix}$
+the test gets $E=4/3$ and $E=2$ and verifies $Hc=ESc$ for every column. This
+is the same mathematics as the library path, and comparing the two is the test
+that the reduction is correct.
+
+\section{\texttt{Complex<f64>} and Hermitian matrices}
+
+\begin{lstlisting}
+let i = Complex::new(0.0, 1.0);
+let h = DMatrix::from_row_slice(2, 2,
+    &[Complex::new(1.0, 0.0), -i, i, Complex::new(1.0, 0.0)]);
+let se = SymmetricEigen::new(h.clone());
+\end{lstlisting}
+The matrix $H=I+\sigma_y$ is Hermitian; its eigenvalues are real, $0$ and $2$.
+The test checks Hermiticity element by element and the two real eigenvalues.
+This is the shape the spinor matrices will have.
+
+\section{approx: comparing results}
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Macro & Compares \\
+\midrule
+\texttt{assert\_abs\_diff\_eq!(a, b, epsilon = e)} & $|a-b|\le e$ \\
+\texttt{assert\_relative\_eq!(a, b, epsilon = e)} & relative, scaled by the values \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{lstlisting}
+assert_abs_diff_eq!(e, -0.5, epsilon = 1e-8);
+assert_relative_eq!(e, -0.5, max_relative = 1e-9);
+\end{lstlisting}
+
+Whole matrices compare element-wise. The tests use
+\texttt{assert\_relative\_eq!(a, b, epsilon = 1e-12)} for matrices whose
+entries are $O(1)$, and \texttt{assert\_abs\_diff\_eq!} when small offsets
+matter. A relative assertion against an expected zero must be replaced by an
+absolute one. Tolerances come from the round-off/conditioning estimate of
+\texttt{Numerics/01} and the tolerance derivation of \texttt{Numerics/03}.
+
+\section{Notes from compiling against 0.35}
+
+\begin{itemize}
+  \item \texttt{chol.l()} returns an owned matrix; calling \texttt{l * l.transpose()}
+        moves it. Use \texttt{\&l * l.transpose()}.
+  \item There is no \texttt{approx} feature to enable; the \texttt{approx} traits
+        are already implemented for the matrix types. Use \texttt{approx 0.5} in
+        tests so the macro operates on those implementations.
+  \item \texttt{SymmetricEigen} on \texttt{Complex<f64>} returns \texttt{f64}
+        eigenvalues (they are real for Hermitian input); do not index them as
+        complex numbers.
+  \item Dense eigensolvers are $O(n^3)$; a few hundred splines is fine, a few
+        thousand is not.
+\end{itemize}
+
+\section{Tests and results}
+
+Ten unit tests cover construction and indexing, element-wise versus matrix
+multiplication, transposes and views, vector operations, sorted symmetric
+eigenpairs, Cholesky factor/solve/failure, the generalized problem against the
+worked example, the non-positive-definite failure, the complex Hermitian
+matrix, and whole-matrix approximate comparison. All pass under
+\texttt{cargo test}.
+
+\section{Where this sits in NSFS}
+
+The Cholesky reduction is the bridge from the B-spline generalized eigenproblem
+to an ordinary symmetric one; \texttt{SymmetricEigen} is the solver;
+\texttt{Complex<f64>} is the spinor field type; the tolerance discipline is the
+testing backbone of every stage.
+
+\end{document}

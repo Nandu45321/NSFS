@@ -1,0 +1,304 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\lstdefinelanguage{Rust}{
+  keywords={fn,let,mut,pub,use,mod,struct,enum,trait,impl,for,in,if,else,match,return,Result,Option,Some,None,Ok,Err,self,Self,where,as,const,type,unsafe,ref,dyn,loop,while,break,continue,true,false},
+  sensitive=true,
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  morestring=[b]",
+}
+\usepackage[hidelinks]{hyperref}
+\lstset{
+  basicstyle=\ttfamily\small,
+  language=Rust,
+  keywordstyle=\color{blue!60!black},
+  commentstyle=\color{gray},
+  stringstyle=\color{red!50!black},
+  frame=single,
+  breaklines=true,
+  showstringspaces=false,
+  columns=fullflexible,
+}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\title{\textbf{wgpu and WGSL}}
+\author{NSFS --- Rust and tools 06}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Documentation of \texttt{06-wgpu-wgsl/wgpu\_demo.rs} (feature
+\texttt{wgpu-demo}) and the separately compiled example
+\texttt{examples/window\_demo.rs}. The module shows the complete wgpu object
+model---instance, adapter, device, queue, buffers, textures, bind groups,
+pipelines---with a headless compute shader (array addition) and a headless
+render pipeline that ray-marches a 3D texture. The window example covers the
+winit event loop and the surface configuration. Both are written against
+\texttt{wgpu 31.0.1} and are checked by the compiler and, where a GPU is
+present, by the tests.
+\end{abstract}
+
+\tableofcontents
+
+\section{Files and features}
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+File & Role \\
+\midrule
+\texttt{wgpu\_demo.rs} & library module: shaders, headless compute + render \\
+\texttt{wgpu\_demo.tex} & this note \\
+\texttt{examples/window\_demo.rs} & winit window, excluded from the library \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Run the tests and the example with
+\begin{lstlisting}
+cargo test --features wgpu-demo
+cargo run --features wgpu-demo --example window_demo
+\end{lstlisting}
+The feature pulls in \texttt{wgpu}, \texttt{pollster}, \texttt{bytemuck} and
+\texttt{winit}; the default build has none of them. Everything before this
+stage is CPU-only and testable, and the renderer stays outside the physics
+core.
+
+\section{The pipeline: instance, adapter, device, queue}
+
+\begin{lstlisting}
+pub fn init() -> Option<(wgpu::Device, wgpu::Queue)> {
+    let instance = wgpu::Instance::new(
+        wgpu::InstanceDescriptor::new_without_display_handle());
+    let adapter = pollster::block_on(
+        instance.request_adapter(&wgpu::RequestAdapterOptions::default())).ok()?;
+    let (device, queue) = pollster::block_on(
+        adapter.request_device(&wgpu::DeviceDescriptor::default())).ok()?;
+    Some((device, queue))
+}
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Instance}: the API entry point. \texttt{wgpu 31} takes an
+        \texttt{InstanceDescriptor} by value and needs a display handle only
+        when a window surface is involved.
+  \item \textbf{Adapter}: a concrete GPU (the RX 7600S here). \texttt{init}
+        returns \texttt{Option}, so a machine with no adapter skips the test
+        instead of failing.
+  \item \textbf{Device} and \textbf{Queue}: the device creates resources and
+        runs passes; the queue submits command buffers.
+  \item \texttt{pollster::block\_on} turns the async calls into synchronous ones;
+        the whole module is headless, no event loop required.
+\end{itemize}
+
+\section{WGSL in two shaders}
+
+WGSL in wgpu 31 is f32-only (no f64), uses \texttt{@group}/\texttt{@binding}
+for bindings and \texttt{@compute}/\texttt{@vertex}/\texttt{@fragment} for
+entry points.
+
+\subsection{The compute shader}
+
+\begin{lstlisting}
+@group(0) @binding(0) var<storage, read> a: array<f32>;
+@group(0) @binding(1) var<storage, read> b: array<f32>;
+@group(0) @binding(2) var<storage, read_write> out: array<f32>;
+
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
+    let i = gid.x;
+    if (i < arrayLength(&out)) {
+        out[i] = a[i] + b[i];
+    }
+}
+\end{lstlisting}
+The bound is checked in the shader because the number of elements need not be
+a multiple of the workgroup size. This is the shape of every solver kernel to
+come (stencil, advection, reduction).
+
+\subsection{The ray-march shader}
+
+A fullscreen triangle is drawn in the vertex stage from
+\texttt{vertex\_index}; the fragment stage samples a 3D texture along the
+view direction and accumulates emission:
+
+\begin{lstlisting}
+@fragment
+fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
+    let uv = frag.xy / vec2<f32>(u.width, u.height);
+    var accum = 0.0;
+    var t = 0.0;
+    loop {
+        if (t > 1.0) { break; }
+        let p = vec3<f32>(uv.x, uv.y, t);
+        let d = textureSampleLevel(volume_tex, volume_sampler, p, 0.0).r;
+        accum += d * 0.03;
+        t += 1.0 / 64.0;
+    }
+    let c = clamp(accum, 0.0, 1.0);
+    return vec4<f32>(c, c, c, 1.0);
+}
+\end{lstlisting}
+The uniform block is
+\begin{lstlisting}
+struct Uniforms { width: f32, height: f32, pad: vec2<f32> };
+\end{lstlisting}
+with two explicit floats of padding to keep the size at 16 bytes---the WGSL
+uniform layout rule (equivalent to std140) aligns \texttt{vec2} to 8 bytes and
+the struct to 16.
+
+\section{Compute pass, step by step}
+
+\begin{enumerate}[label=(\arabic*)]
+  \item create the shader module from the WGSL string;
+  \item build a \texttt{BindGroupLayout}: three storage buffers, the first two
+        \texttt{read\_only: true}. The shader declares bindings 0 and 1 as
+        \texttt{var<storage, read>} and binding 2 as read-write. \emph{The layout
+        must match the shader exactly}; a mismatch is a pipeline validation
+        error (the first version of this module had exactly that bug);
+  \item create the compute pipeline on that layout;
+  \item create input buffers with \texttt{create\_buffer\_init} and the output
+        buffer with \texttt{COPY\_SRC};
+  \item create the bind group and the command encoder;
+  \item \texttt{dispatch\_workgroups(ceil(n/64), 1, 1)};
+  \item copy the output into a \texttt{MAP\_READ} buffer;
+  \item \texttt{slice.map\_async}, then \texttt{device.poll(\dots)} until the
+        callback fires, then \texttt{get\_mapped\_range()}.
+\end{enumerate}
+
+\begin{lstlisting}
+let mut encoder = device.create_command_encoder(&Default::default());
+{
+    let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+        label: Some("add pass"), timestamp_writes: None });
+    pass.set_pipeline(&pipeline);
+    pass.set_bind_group(0, &bind_group, &[]);
+    pass.dispatch_workgroups(a.len().div_ceil(64) as u32, 1, 1);
+}
+encoder.copy_buffer_to_buffer(&buf_out, 0, &buf_read, 0, size);
+queue.submit(Some(encoder.finish()));
+\end{lstlisting}
+
+The readback uses \texttt{MapMode::Read} and \texttt{PollType::wait\_indefinitely()}
+(wgpu 31 made \texttt{PollType::Wait} a struct variant; the convenience
+constructor is the stable spelling). \texttt{get\_mapped\_range()} returns a
+\texttt{Result} in this version and is matched with \texttt{?} or
+\texttt{expect}.
+
+\section{Render pass: a 3D texture in a headless target}
+
+\begin{enumerate}[label=(\arabic*)]
+  \item upload a $32^3$ \texttt{Rgba8Unorm} 3D texture: a spherical blob,
+        value 255 inside radius $0.5$, 0 outside;
+  \item create its view and a linear filtering sampler with clamped address
+        modes;
+  \item build the render pipeline: fullscreen triangle, fragment target
+        \texttt{Rgba8Unorm}, no depth;
+  \item create the bind group (3D texture view, sampler, uniform buffer);
+  \item render into a 64$\times$64 \texttt{Rgba8Unorm} texture (usage
+        \texttt{RENDER\_ATTACHMENT | COPY\_SRC});
+  \item copy the target to a \texttt{MAP\_READ} buffer with
+        \texttt{copy\_texture\_to\_buffer};
+  \item map and read the pixels.
+\end{enumerate}
+The test checks that the framebuffer is 64$\times$64$\times$4 bytes and that the
+centre pixel (through the blob) is at least as bright as the corner (empty).
+
+\paragraph{Reading back a texture.}
+\texttt{copy\_texture\_to\_buffer} requires
+\texttt{bytes\_per\_row} to be a multiple of
+\texttt{COPY\_BYTES\_PER\_ROW\_ALIGNMENT} $=256$. The 64-wide RGBA8 target has
+$64\cdot4=256$ bytes per row, so it works exactly; a width like 63 would need
+padded rows and a stride-aware unpack. \texttt{queue.write\_texture} for the
+3D volume has no such user-visible constraint: wgpu stages it internally, which
+is why $32\cdot4=128$ was accepted.
+
+\section{Windowing with winit (the example)}
+
+The windowing code is \texttt{examples/window\_demo.rs}, not part of the
+library: an event loop cannot be unit-tested and the physics must stay
+headless. It uses the \texttt{ApplicationHandler} trait of winit 0.30:
+
+\begin{lstlisting}
+impl ApplicationHandler for App {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.window.is_none() { self.init(event_loop); }
+    }
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId,
+                    event: WindowEvent) {
+        match event {
+            WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::Resized(size) => self.resize(size.width, size.height),
+            WindowEvent::RedrawRequested => self.render(),
+            _ => {}
+        }
+    }
+    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+        if let Some(w) = &self.window { w.request_redraw(); }
+    }
+}
+\end{lstlisting}
+
+The display handle is passed to the instance, which wgpu 31 requires for a
+surface: \texttt{InstanceDescriptor::new\_with\_display\_handle(\dots)} with
+\texttt{event\_loop.owned\_display\_handle()}. The surface is created from the
+\texttt{Arc<Window>} (\texttt{instance.create\_surface(window.clone())}),
+the configuration from \texttt{surface.get\_default\_config(\&adapter, w, h)},
+and after submission the frame is presented by \texttt{queue.present(frame)}
+(\texttt{SurfaceTexture::present} no longer exists in this version).
+Resizing reconfigures the surface; zero-sized resize events are ignored.
+
+\section{A basic camera}
+
+The demo avoids a camera by using screen UVs as volume coordinates. For a real
+camera, for each pixel:
+\begin{enumerate}[label=(\arabic*)]
+  \item build NDC $(x,y)\in[-1,1]^2$, with $y$ increasing upward;
+  \item transform by the inverse projection and the inverse view;
+  \item the ray origin is the camera position, the direction is the normalised
+        difference;
+  \item intersect the volume (for a box, the slab test), then march from entry
+        to exit with a fixed step or a maximum-majorant step.
+\end{enumerate}
+An orthographic projection keeps step counts uniform and is the right first
+camera; a perspective one is the same code after the view-projection matrix.
+The shader's uniform block carries \texttt{width}, \texttt{height} and the
+padding; the camera matrices belong in the same block once they exist.
+
+\section{Debugging and version notes (wgpu 31.0.1)}
+
+\begin{itemize}
+  \item Run with the validation layer from Vulkan
+        (\texttt{VK\_LAYER\_KHRONOS\_validation}) in debug builds; a mismatch
+        between shader and layout surfaces as a pipeline validation error with
+        the binding number, as it did in the first compute-pipeline attempt.
+  \item Render a known simple shape first: the test renders a sphere into a
+        64$\times$64 target and only then measures pixels.
+  \item API differences that cost time in this module: the bind-group layout
+        list is \texttt{\&[Some(\&layout)]}, the pipeline-layout descriptor
+        takes \texttt{immediate\_size} instead of \texttt{push\_constant\_ranges},
+        \texttt{PipelineLayoutDescriptor} and \texttt{RenderPipelineDescriptor}
+        use \texttt{multiview\_mask}, the color attachment requires
+        \texttt{depth\_slice}, the texture descriptor requires
+        \texttt{texture\_binding\_view\_dimension}, and \texttt{CurrentSurfaceTexture}
+        is a results enum rather than a \texttt{Result}.
+  \item The source in this repository is the documentation: if the compiler
+        disagrees with this note, the compiler is right.
+\end{itemize}
+
+\section{Where this sits in NSFS}
+
+Stage 8 only. Everything before it runs headless and testable; the compute
+path is the skeleton of the GPU solver kernels (storage buffers, dispatch,
+readback), the render path is the ray marcher, and the window example is the
+thin wrapper that turns frames into pixels on screen.
+
+\end{document}

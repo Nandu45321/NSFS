@@ -1,3 +1,3 @@
-# wgpu + WGSL (rendering, last)
+# wgpu and WGSL
 
-Not started yet.
+Rust: [`wgpu_demo.rs`](wgpu_demo.rs) — documentation: [`wgpu_demo.tex`](wgpu_demo.tex)

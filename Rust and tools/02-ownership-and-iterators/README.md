@@ -1,3 +1,3 @@
-# Vec, slices, borrowing, iterators, Result
+# Ownership, slices, iterators, Result
 
-Not started yet.
+Rust: [`ownership.rs`](ownership.rs) — documentation: [`ownership.tex`](ownership.tex)

@@ -1,3 +1,3 @@
 # Cargo workspaces, modules, cargo test
 
-Not started yet.
+Rust: [`cargo_test.rs`](cargo_test.rs) — documentation: [`cargo_test.tex`](cargo_test.tex)
