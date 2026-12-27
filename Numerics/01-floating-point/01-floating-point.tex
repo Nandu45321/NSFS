@@ -1,0 +1,427 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\newcommand{\fl}{\operatorname{fl}}
+
+\title{\textbf{Floating-Point Error and f64 Limits}}
+\author{NSFS --- Numerics 01}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Every number the solver produces is a rounded binary fraction, and every
+operation adds a relative error bounded by the unit roundoff. This note fixes
+the meaning of machine epsilon, explains why $0.1+0.2\ne0.3$ and why addition
+is not associative, separates conditioning from stability, gives the
+cancellation mechanism that matters for Dirac energies, and finishes with
+summation and eigenvalue accuracy. The conclusion is a realistic precision
+budget: ten to twelve digits for hydrogen in f64, not sixteen.
+\end{abstract}
+
+\section*{Scope}
+IEEE\,754 binary64 as implemented by Rust's \texttt{f64}, Julia's
+\texttt{Float64} and all x86-64/ARM64 hardware: 1 sign bit, 11 exponent bits,
+52 mantissa bits, round to nearest with ties to even. WGSL has no f64; its
+\texttt{f32} is the same scheme with 24 significand bits. All statements below
+hold for f32 with $u=2^{-24}\approx6\times10^{-8}$.
+
+\tableofcontents
+
+\section{How an f64 is stored}
+
+A normal \texttt{f64} is
+\begin{equation}
+  x = (-1)^s \; 2^{e-1023}\left(1+\frac{m}{2^{52}}\right),
+  \qquad s\in\{0,1\},\quad e\in\{1,\dots,2046\},\quad m\in\{0,\dots,2^{52}-1\}.
+  \label{eq:f64}
+\end{equation}
+The implicit leading $1$ gives a \emph{53-bit significand}, so the relative
+spacing of representable numbers is between $2^{-53}$ and $2^{-52}$. The
+special values are $e=0$ (zero and subnormals), $e=2047$ (infinity and NaN).
+Integers up to $2^{53}$ are exact.
+
+\begin{definition}[Machine epsilon, unit roundoff]
+\[
+  \varepsilon_{\rm mach} = 2^{-52} = 2.220446049250313\times10^{-16},
+  \qquad
+  u = \frac12\varepsilon_{\rm mach} = 2^{-53}
+  = 1.1102230246251565\times10^{-16}.
+\]
+$\varepsilon_{\rm mach}$ is the distance from $1$ to the next representable
+number; $u$ is the bound on the relative error of one rounding:
+$\fl(x)=x(1+\delta)$, $|\delta|\le u$.
+\end{definition}
+
+\begin{example}[$0.1$ is not $0.1$]
+$1/10$ in binary is $0.0001100110011\ldots$ with the block $0011$ repeating, so
+no finite binary fraction equals it. The nearest double is
+\[
+  \fl(0.1) = 0.1000000000000000055511151231257827021181583404541015625,
+\]
+which is $3602879701896397\times 2^{-55}$. The stored value is $5.55\times
+10^{-18}$ above $0.1$---three orders of magnitude below $\varepsilon_{\rm
+mach}$ in absolute terms, because $0.1$ is far from $1$.
+\end{example}
+
+\section{Rounding, non-associativity, and the determinism question}
+
+\begin{theorem}[Rounding error of one operation]
+For $x,y$ doubles and $\circ\in\{+,-,\times,\div\}$,
+\[
+  \fl(x\circ y) = (x\circ y)(1+\delta),
+  \qquad |\delta|\le u,
+\]
+provided the exact result is in the normal range. For a square root the
+relative error is also at most $u$.
+\end{theorem}
+
+\begin{example}[$0.1+0.2\ne0.3$]
+The doubles are
+\[
+  \fl(0.1)+\fl(0.2)
+  = 0.3000000000000000444089209850062616169452667236328125,
+\]
+whereas
+\[
+  \fl(0.3)
+  = 0.299999999999999988897769753748434595763683319091796875.
+\]
+The difference is $5.55\times10^{-17}$. In Rust, \texttt{0.1 + 0.2 == 0.3}
+is \texttt{false}.
+\end{example}
+
+\begin{theorem}[Addition is not associative]
+There exist doubles $a,b,c$ with
+\[
+  (a+b)+c \ne a+(b+c).
+\]
+\end{theorem}
+
+\begin{proof}
+Take $a=10^{16}$, $b=-10^{16}$, $c=1$. Then $(a+b)+c = 1$, while
+$b+c=-10^{16}+1$ rounds to $-10^{16}$, so $a+(b+c)=0$. Every operation is a
+valid double operation.
+\end{proof}
+
+\begin{example}[Order matters in a sum]
+\[
+  (10^{16}+1)-10^{16} = 0,\qquad
+  (10^{16}-10^{16})+1 = 1,
+\]
+because $10^{16}+1$ has no representation: the spacing of doubles at $10^{16}$
+is $2$, so $10^{16}+1$ rounds to $10^{16}$ (ties to even).
+\end{example}
+
+The last three examples are the reason a parallel reduction is not
+deterministic unless its order is fixed; see \S\ref{sec:summation} and
+\texttt{Numerics/03}.
+
+\section{Absolute and relative error}
+
+For an approximation $\hat x$ of $x\neq0$,
+\[
+  e_{\rm abs} = |\hat x - x|,
+  \qquad
+  e_{\rm rel} = \frac{|\hat x - x|}{|x|}.
+\]
+Relative error is the meaningful quantity for numbers of unknown magnitude;
+absolute error is what you must use near $0$. A stored double has
+$e_{\rm rel}\le u$. A sum of $n$ rounded additions has an a priori bound
+\begin{equation}
+  |\hat s - s|\le \gamma_n \sum_{i=1}^{n}|x_i|,
+  \qquad
+  \gamma_n = \frac{nu}{1-nu}.
+  \label{eq:sum}
+\end{equation}
+The right-hand side depends on $\sum|x_i|$, not on $|x_i|$'s individual
+moduli, which is why cancellation is so destructive: $\sum|x_i|$ can be huge
+while $\sum x_i$ is tiny.
+
+\section{Cancellation}
+
+\begin{theorem}[Relative error of a subtraction]
+If $\hat x=x(1+\delta_x)$ and $\hat y=y(1+\delta_y)$ with $|\delta|\le u$, then
+\[
+  \frac{|\fl(\hat x-\hat y)-(x-y)|}{|x-y|}
+  \le \frac{|x|+|y|}{|x-y|}\,u + O(u^2).
+\]
+The factor $(|x|+|y|)/|x-y|$ is the condition number of the subtraction.
+\end{theorem}
+
+\begin{example}[Losing digits]
+Take $x=1.000000000000001$ and $y=1$. In doubles $x-y$ is computed with an
+absolute error of order $u$, so the relative error of the difference is
+of order $u/(10^{-15})\approx10^{-1}$: only about one significant digit
+survives.
+\end{example}
+
+\subsection{Why the Dirac solver cares}
+
+In atomic units the total Dirac energy has the rest mass on top:
+\[
+  E = c^2 + \varepsilon,\qquad c^2=\frac{1}{\alpha^2}=18778.8650448667\ \text{Ha},
+\]
+with $\varepsilon$ the binding/fine-structure part, of order $1$ Ha at leading
+order and $10^{-6}$ Ha for the fine structure. The absolute error of a
+double holding $c^2$ is
+\[
+  u\,c^2 \approx 2.08\times10^{-12}\ \text{Ha}.
+\]
+Taking $\varepsilon = E-c^2$ from stored doubles therefore leaves
+\begin{itemize}
+  \item about $9$ good digits for a $10^{-6}$ Ha fine-structure term
+        ($2.08\times10^{-12}/6.66\times10^{-6}\approx3\times10^{-7}$ relative),
+  \item and about $12$ good digits for the leading $0.5$ Ha binding energy.
+\end{itemize}
+The cure is structural: work with $\varepsilon$ as the unknown (the radial
+Dirac equations of \texttt{Physics/04} are written in terms of $\varepsilon$)
+or use compensated summation for the accumulation, rather than subtracting the
+rest energy at the end.
+
+\section{Conditioning versus stability}
+
+\begin{definition}[Condition number of a problem]
+The condition number of a map $x\mapsto f(x)$ is the relative change of the
+output divided by the relative change of the input, in the limit of small
+inputs:
+\[
+  \kappa = \lim_{\delta\to0}\sup \frac{|\delta f|/|f|}{|\delta x|/|x|}
+  \quad\left(\text{scalar case: }\kappa=\left|\frac{x f'(x)}{f(x)}\right|\right).
+\]
+\end{definition}
+
+An algorithm is \emph{backward stable} if the computed result is the exact
+result for slightly perturbed data with perturbation at most $O(u)$ relative.
+The relative forward error of a backward-stable algorithm is bounded by
+$O(\kappa\,u)$.
+
+\begin{theorem}[The two questions are different]
+Conditioning is a property of the problem; stability is a property of the
+algorithm. A backward-stable algorithm cannot beat the condition number, but an
+unstable algorithm can fail even on a well-conditioned problem.
+\end{theorem}
+
+\begin{example}[Well-conditioned problem, unstable formula]
+$f(x) = (1-\cos x)/x^2$ near $x=0$ is perfectly conditioned: $f(0)=\frac12$,
+$\kappa\approx1$. The direct formula computes $1-\cos x$ by cancellation:
+for $x=10^{-4}$, $\cos x$ differs from $1$ in the 9th digit, so about half the
+digits are lost before the division. The stable rewrite
+\[
+  \frac{1-\cos x}{x^2} = \frac{2\sin^2(x/2)}{x^2}
+\]
+has no cancellation and is accurate to $u$.
+\end{example}
+
+\section{Condition number of a matrix}
+
+For an invertible matrix, in the 2-norm,
+\[
+  \kappa_2(A)=\|A\|_2\|A^{-1}\|_2=\frac{\sigma_{\max}}{\sigma_{\min}},
+  \qquad
+  \kappa_2(A)=\frac{\lambda_{\max}}{\lambda_{\min}}\ \text{if }A=A^{\mathsf T}>
+  0.
+\]
+Solving $Ax=b$ with backward-stable elimination gives a forward relative error
+bounded by $O(\kappa_2(A)\,u)$; about $\log_{10}\kappa$ decimal digits are
+lost.
+
+\begin{example}[Nearly dependent B-splines]
+Let
+\[
+  S_\epsilon = \begin{pmatrix}1&1-\epsilon\\1-\epsilon&1\end{pmatrix},
+  \qquad 0<\epsilon\ll1.
+\]
+Its eigenvalues are $2-\epsilon$ and $\epsilon$, so
+$\kappa(S_\epsilon)\approx2/\epsilon$. The Cholesky factor has
+\[
+  L_{22}=\sqrt{1-(1-\epsilon)^2}=\sqrt{2\epsilon-\epsilon^2}\approx\sqrt{2\epsilon},
+\]
+which becomes tiny. For $\epsilon=10^{-8}$: $\kappa\approx2\times10^{8}$
+(lost digits $\approx8.3$), $L_{22}\approx1.4\times10^{-4}$.
+\end{example}
+
+If $\kappa(S)$ reaches $\sim1/u\approx10^{16}$, the computed matrix is no
+longer reliably positive definite: Cholesky returns a negative pivot. Monitor
+$\kappa(S)$ in every convergence table; it is cheaper than debugging a wrong
+energy.
+
+\section{Stable summation and fixed reduction order}
+\label{sec:summation}
+
+Naive left-to-right summation obeys \eqref{eq:sum} and can lose all accuracy
+when a large term is followed by many small ones.
+
+\begin{example}[Sixteen ones after $10^{16}$]
+The exact sum of $10^{16}$ and sixteen $1$'s is $10000000000000016$, which is
+representable (spacing $2$ at that magnitude). Left-to-right floating-point
+addition returns $10^{16}$: every $+1$ is below half the spacing and rounds
+away. Kahan summation returns the exact value.
+\end{example}
+
+\paragraph{Kahan compensated summation.}
+\begin{quote}
+\ttfamily
+s = 0; c = 0\\
+for x in xs:\\
+\quad y = x - c\\
+\quad t = s + y\\
+\quad c = (t - s) - y\\
+\quad s = t
+\end{quote}
+The compensation $c$ captures the low-order bits lost in \texttt{s + y}. The
+error is $O(u\sum|x_i|)$ with second-order terms, independent of $n$.
+
+\paragraph{Other schemes.}
+\begin{itemize}
+  \item \emph{Pairwise}: recursive halving; error $O(u\log_2 n\sum|x|)$.
+  \item \emph{Fixed reduction order}: in a parallel sum, reduce in a
+        predetermined tree and do not use atomics or work-stealing-dependent
+        accumulation. This is what makes two runs bit-identical.
+  \item Kahan alone does not fix determinism: the result still depends on the
+        order in which the terms are paired.
+\end{itemize}
+
+\section{Accuracy of symmetric eigenvalues}
+
+\begin{theorem}[Weyl]
+Let $A$ be real symmetric with eigenvalues $\lambda_1\le\dots\le\lambda_n$,
+and let $E$ be symmetric. Then
+\[
+  |\lambda_i(A+E)-\lambda_i(A)|\le\|E\|_2,\qquad i=1,\dots,n.
+\]
+\end{theorem}
+
+A backward-stable symmetric eigensolver returns eigenvalues that are exact for
+$A+E$ with $\|E\|_2\lesssim O(u\|A\|)$. Hence every eigenvalue has absolute
+error of order $u\|A\|$, so the \emph{relative} error of a small eigenvalue
+$\lambda$ is of order
+\begin{equation}
+  \frac{u\|A\|}{|\lambda|}.
+  \label{eq:eigrel}
+\end{equation}
+The absolute condition number of an eigenvalue of a symmetric matrix is $1$
+(the eigenvalue is always perturbed by at most $\|E\|$); what is bad is the
+relative condition number $\|A\|/|\lambda|$. For a \emph{simple} eigenvalue,
+if the computed eigenvector is accurate to $O(u\|A\|)$, the Rayleigh quotient
+improves the eigenvalue to $O(u^2\|A\|^2/\text{gap})$.
+
+\begin{example}[A small eigenvalue next to a large one]
+Take $A=\operatorname{diag}(1,10^{-10})$. A perturbation of size
+$u\|A\|\approx1.1\times10^{-16}$ (which is what one rounding of the matrix
+introduces) shifts the second eigenvalue by that absolute amount, a relative
+error of $1.1\times10^{-6}$: about six digits lost on the small eigenvalue
+while the large one keeps fifteen.
+\end{example}
+
+Consequences for the Dirac block: the gap between the positive and negative
+continuum is $2c^2$, so the matrix norm is dominated by $c^2$, and any
+Hamiltonian whose entries carry the rest energy has eigenvalue errors of size
+$u c^2$ in absolute terms. This is the same cancellation as \S5 seen from the
+eigenvalue side; the cure is again to work with $\varepsilon$, not with $E$.
+
+\section{The realistic precision budget}
+
+Combining the sources: quadrature round-off, the conditioning of $S$ and $H$,
+the eigenvalue absolute error $u\|H\|$, and the subtraction of the rest energy.
+For hydrogen in f64 the basis and conditioning errors dominate at
+\begin{equation}
+  \text{achievable accuracy}\approx 10^{-10}\text{ to }10^{-12}\ \text{Ha},
+\end{equation}
+i.e.\ ten to twelve significant digits on a $0.5$ Ha energy. Sixteen digits is
+not a target; asking for it is a bug hunt with no bug.
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Source & Scale & Typical loss \\
+\midrule
+representation and rounding & $u=1.1\times10^{-16}$ & 0--1 digit \\
+sum conditioned on $\kappa$ & $u\kappa$ & $\log_{10}\kappa$ digits \\
+Dirac rest-energy subtraction & $u c^2\approx2\times10^{-12}$ & 6--7 digits of $\varepsilon$ \\
+small eigenvalue alongside $\|H\|$ & $u\|H\|/|\lambda|$ & $\log_{10}(\|H\|/|\lambda|)$ digits \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Worked numbers (all checked in f64)}
+
+\begin{example}[The four canonical facts]
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Expression & f64 result & comment \\
+\midrule
+$\varepsilon_{\rm mach}$ & $2.220446049250313\times10^{-16}$ & $2^{-52}$ \\
+$0.1+0.2-0.3$ & $5.55\times10^{-17}$ & not zero \\
+$(0.1+0.2)+0.3$ & $0.6000000000000001$ & \\
+$0.1+(0.2+0.3)$ & $0.6$ & different \\
+$(10^{16}+1)-10^{16}$ & $0$ & $1$ lost \\
+$\sum(10^{16},1,\dots,1)$ naive & $10^{16}$ & 16 ones lost \\
+same, Kahan & $10000000000000016$ & exact \\
+$\lambda_{\min}$ of $\operatorname{diag}(1,10^{-10})$ perturbed by $u$ & rel.\ $10^{-6}$ & eq.~\eqref{eq:eigrel} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{example}
+
+\section{Exercises}
+
+\begin{enumerate}[label=\textbf{Exercise \arabic*.}, leftmargin=*]
+  \item Write out the 64 bits of $0.1$ in f64: sign, biased exponent, mantissa.
+        Verify that the value equals $3602879701896397\times2^{-55}$ and that
+        the relative error to $1/10$ is below $u$.
+
+  \item Show $(a+b)+c\ne a+(b+c)$ for three doubles of your choice, and find
+        the smallest non-negative integer $n$ such that $1+n$ is not
+        representable at $10^{16}$.
+
+  \item For $S_\epsilon$ above, compute the Cholesky factor symbolically and
+        find the $\epsilon$ at which $L_{22}$ becomes zero in f64. Relate it
+        to $\kappa(S_\epsilon)=1/u$.
+
+  \item Evaluate $(1-\cos x)/x^2$ for $x=10^{-4}$ and $x=10^{-8}$ both by the
+        naive formula and by $2\sin^2(x/2)/x^2$ in f64. Which one fails, and
+        at what $x$?
+
+  \item \textbf{Code test.} In Rust (or Julia), write and assert:
+        (a) $0.1+0.2\ne0.3$ and $|(0.1+0.2)-0.3|<10^{-16}$;
+        (b) \texttt{eps()} equals $2^{-52}$ and $1+\varepsilon_{\rm mach}/2=1$;
+        (c) naive summation of $[10^{16},1,\dots,1]$ (16 ones) returns $10^{16}$,
+        Kahan returns $10000000000000016$;
+        (d) the same sum reduced in two different orders gives different
+        results, and a fixed tree order gives bit-identical results on repeat.
+\end{enumerate}
+
+\section{Where this sits in NSFS}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Item & Stage & Where it is used \\
+\midrule
+f64 layout and epsilon & 1 & every numeric kernel \\
+conditioning $\kappa(S)$ & 4 & B-spline Cholesky diagnostics \\
+rest-energy cancellation & 6 & Dirac energies \\
+summation and reduction order & all & parallel reductions, determinism \\
+eigenvalue accuracy bound & 4--6 & what tolerance to expect \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}

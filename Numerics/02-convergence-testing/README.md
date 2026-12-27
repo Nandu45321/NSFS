@@ -1,3 +1,3 @@
-# Convergence testing (vary the basis, watch the answer settle)
+# Convergence testing
 
-Not started yet.
+Note: [`02-convergence-testing.tex`](02-convergence-testing.tex) — compiled: [`02-convergence-testing.pdf`](02-convergence-testing.pdf)

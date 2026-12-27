@@ -1,0 +1,378 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\title{\textbf{Convergence Testing}}
+\author{NSFS --- Numerics 02}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A single correct-looking number proves nothing. A curve that converges at the
+predicted rate does. This note treats truncation versus round-off, the order of
+accuracy $p$ and how to measure it, what to vary in the hydrogen problem,
+box-size convergence as a separate effect, the variational monotonicity test,
+Richardson extrapolation, and when to stop refining.
+\end{abstract}
+
+\section*{Conventions}
+Atomic units and Hartree. For a spline basis, $N$ is the number of knot
+intervals (hence $N+1$ knots) and $h=R/N$; for finite differences, $h$ is the
+grid spacing. The truncation error is written $C h^p$ with $p$ the order of
+accuracy, and the numerical error of a result $x$ is $e=|x-x_{\rm exact}|$.
+Unit roundoff is $u=2^{-53}$ (\texttt{Numerics/01}).
+
+\tableofcontents
+
+\section{Truncation error versus round-off error}
+
+Two errors pull in opposite directions.
+
+\begin{itemize}
+  \item \textbf{Truncation error}: the scheme replaces the exact operator by a
+        discrete one. It falls as $h$ shrinks: $T(h)=C h^p+O(h^{p+1})$.
+  \item \textbf{Round-off error}: every operation adds at most $u$ relative,
+        and the number of operations or the conditioning of the resulting
+        matrix grows as the grid or basis is refined. For a finite difference
+        of size $h$, the round-off contribution is $\sim u|f|/h$.
+\end{itemize}
+
+The total error has the form
+\begin{equation}
+  e(h) = C h^p + \frac{D\,u}{h} + \dots,
+  \label{eq:total}
+\end{equation}
+which has a minimum at
+\[
+  h_{\rm opt} \approx \left(\frac{D u}{C p}\right)^{1/(p+1)} .
+\]
+For $p=2$ the optimum is at $h\sim u^{1/3}\approx 6\times10^{-6}$ and the best
+achievable error is $\sim u^{2/3}\approx2\times10^{-11}$.
+
+\begin{example}[Central difference of $\sin$ at $x=1$]
+The scheme $(f(1+h)-f(1-h))/(2h)$ has truncation error
+$-\frac16f'''(1)h^2$ and round-off $\sim u/h$. In f64:
+\begin{center}
+\begin{tabular}{ccc}
+\toprule
+$h$ & error & dominant \\
+\midrule
+$10^{-2}$ & $9.005\times10^{-6}$ & truncation \\
+$10^{-3}$ & $9.005\times10^{-8}$ & truncation \\
+$10^{-4}$ & $9.004\times10^{-10}$ & truncation \\
+$10^{-5}$ & $1.114\times10^{-11}$ & near optimum \\
+$10^{-6}$ & $2.772\times10^{-11}$ & round-off \\
+$10^{-7}$ & $1.943\times10^{-10}$ & round-off \\
+\bottomrule
+\end{tabular}
+\end{center}
+The slope between the first three rows is $2$; past $h\approx10^{-5}$ the error
+turns up. Refining beyond the minimum makes the answer worse, not better.
+\end{example}
+
+\begin{remark}
+The same shape applies to a basis: truncation error decreases with $N$,
+round-off and conditioning grow with $N$. The minimum is where the two types
+of error balance. Below the round-off floor (\texttt{Numerics/01}) every
+additional refinement is noise.
+\end{remark}
+
+\section{Order of accuracy}
+
+\begin{definition}
+A method has \emph{order of accuracy $p$} if the error satisfies
+\[
+  e(h) = C h^p + O(h^{p+1}) \qquad (h\to0)
+\]
+with $C$ independent of $h$. Equivalently $e(2h)/e(h)\to2^p$ as $h\to0$.
+\end{definition}
+
+\paragraph{Finite differences.}
+Central first derivative and the three-point second derivative are both second
+order, $p=2$. The finite-difference radial Hamiltonian of \texttt{Physics/01}
+inherits $p=2$: halving $h$ divides the eigenvalue error by about $4$.
+
+\paragraph{B-splines.}
+For a spline basis of degree $p$ (order $k=p+1$) and a smooth solution, the
+Galerkin approximation satisfies
+\[
+  \|u-u_h\|_{H^1}=O(h^p),\qquad
+  \|u-u_h\|_{L^2}=O(h^{p+1}),
+\]
+and because the Rayleigh quotient is stationary at an eigenfunction, the
+eigenvalue error is second order in the wavefunction error:
+\begin{equation}
+  |E-E_h| = O(h^{2p}).
+  \label{eq:splineorder}
+\end{equation}
+Cubic splines ($p=3$) therefore give $O(h^6)$ for the eigenvalue, quartic
+$O(h^8)$. This is why B-splines are worth the extra machinery.
+
+\begin{example}[Cubic splines for hydrogen $1s$]
+Uniform clamped knots on $[0,20]$, $Z=1$. The computed ground energies and
+errors:
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+$N$ & $E_1$ (Ha) & error & ratio to previous \\
+\midrule
+32  & $-0.499985403001$ & $1.460\times10^{-5}$ & --- \\
+64  & $-0.499999714642$ & $2.854\times10^{-7}$ & $51.2$ \\
+128 & $-0.499999994852$ & $5.148\times10^{-9}$ & $55.4$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+The ratios approach $2^6=64$ as the asymptotic regime is entered; the measured
+order is $\log_2(55.4)\approx5.8$, compatible with $6$.
+\end{example}
+
+\begin{remark}
+The order can drop below $2p$ if the solution is not smooth at the origin or
+at a turning point, or if the mesh grading is too abrupt. For the radial
+Coulomb problem the substitution $u=rR$ removes the $1/r$ singularity; the
+cusp is in $R$, not in $u$, so the high order is available---provided the
+knots resolve the near-origin region.
+\end{remark}
+
+\section{Measuring the order}
+
+For two resolutions with errors $e(h)$, $e(h/2)$,
+\[
+  p \approx \frac{\log(e(h)/e(h/2))}{\log 2}.
+\]
+For three resolutions a safer estimate is the slope of a least-squares fit of
+$\log e$ against $\log h$. Never quote an order from two points in the
+asymptotic regime without checking a third, and never from a single error.
+
+\begin{example}[Order check on the finite-difference well]
+For the infinite well on $[0,1]$ with $N$ interior points, $h=1/(N+1)$:
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+$N$ & $E_1$ & error & error ratio \\
+\midrule
+3  & 4.686292 & $2.485\times10^{-1}$ & --- \\
+7  & 4.871710 & $6.309\times10^{-2}$ & $3.94$ \\
+15 & 4.918968 & $1.583\times10^{-2}$ & $3.99$ \\
+31 & 4.930840 & $3.962\times10^{-3}$ & $3.99$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+The ratio is $4=2^2$: second order, as predicted. The discrete eigenvalues
+lie below the exact ones (see \texttt{Math/01}); the table lists the magnitude
+of the error.
+\end{example}
+
+\section{What to vary in the hydrogen problem}
+
+Change one thing at a time:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Parameter & what it tests & expected behaviour \\
+\midrule
+number of splines $N$ & truncation & $e\sim N^{-2p}$ \\
+spline degree $p$ & order & ratio $2^{2p}$ per doubling \\
+box size $R$ & tail condition & $e\sim e^{-\kappa R}$ \\
+knot grading $\alpha$ & near-origin resolution & smaller $e$ for fixed $N$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A change of two parameters at once is not a convergence study.
+Changing $N$ at fixed $R$ and fixed knot distribution changes $h$. Changing
+the grading changes the local $h$ near the origin and must be checked
+separately; the global order formula \eqref{eq:splineorder} applies to a
+locally quasi-uniform mesh.
+
+\section{Box-size convergence is separate from basis convergence}
+
+The Dirichlet condition $u(R)=0$ imposes an artificial wall. For a bound state
+with asymptotic decay $u\sim e^{-\kappa r}$, $\kappa=\sqrt{2|E|}$, the wall
+truncates the tail and raises the energy by an amount that decays
+exponentially:
+\begin{equation}
+  E(R)-E(\infty) \sim C\,R^\alpha e^{-2\kappa R}.
+  \label{eq:box}
+\end{equation}
+If this is larger than the basis error, refining the spline basis converges
+to the \emph{wrong} limit (the boxed problem), not to the physical one.
+
+\begin{example}[Hydrogen $1s$: box error versus $R$]
+Cubic splines, $N=256$ intervals (basis error below $10^{-10}$ Ha), varying
+only $R$:
+\begin{center}
+\begin{tabular}{ccc}
+\toprule
+$R$ & error in $E_1$ (Ha) & successive ratio \\
+\midrule
+6  & $7.2\times10^{-4}$ & --- \\
+8  & $2.5\times10^{-5}$ & $29$ \\
+10 & $7.4\times10^{-7}$ & $34$ \\
+12 & $2.0\times10^{-8}$ & $37$ \\
+15 & $9.4\times10^{-11}$ & $212$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+The decay is exponential in $R$, as \eqref{eq:box} predicts, with a polynomial
+prefactor from $R^\alpha$ so the ratio approaches $e^{2\kappa\Delta R}$ rather
+than equalling it. For ten-digit accuracy on $1s$ one needs $R\approx15$, not
+the $R\approx5$ that the classical turning point $2n^2=2$ might suggest.
+\end{example}
+
+For high $n$ the situation is much worse: $\kappa=1/n$, so
+$e^{-2\kappa R}=e^{-2R/n}$. The turning point is at $r=2n^2$, and the box must
+exceed it comfortably. A working rule of thumb is
+\[
+  R \gtrsim 4n^2 \ \text{for ten-digit convergence of level }n .
+\]
+For $n=5$ that is $R\approx100$; a box chosen for $1s$ silently ruins $n=5$
+no matter how good the splines are.
+
+\section{Variational monotonicity}
+
+\begin{theorem}[Ritz values decrease]
+Let $V_1\subset V_2\subset\dots$ be nested subspaces of the domain of a
+self-adjoint operator bounded below, and let $\lambda_k^{(N)}$ be the $k$-th
+Ritz value in $V_N$. Then
+\[
+  \lambda_k^{(N)}\ge \lambda_k^{\rm exact},
+  \qquad
+  \lambda_k^{(N+1)}\le\lambda_k^{(N)} .
+\]
+\end{theorem}
+
+\begin{proof}[Sketch]
+The min--max characterization
+$\lambda_k^{(N)}=\min_{\dim W=k,\,W\subset V_N}\max_{0\ne\psi\in W}R[\psi]$
+shows that enlarging the space can only lower each value; the lower bound is
+the min--max theorem in the full space.
+\end{proof}
+
+\begin{example}[Spline sequence]
+The $1s$ values of \S2 are $E_1 = -0.380807,\ -0.480811,\ -0.499299,\
+-0.499985,\ -0.4999997,\dots$ for $N=4,8,16,32,64$: strictly decreasing,
+approaching $-0.5$ from above. An increase at any step is a bug (a
+non-nested basis, a wrong boundary condition, or a lost sign).
+\end{example}
+
+\begin{remark}
+The finite-difference Hamiltonian is \emph{not} a Galerkin restriction of the
+operator, so its eigenvalues can lie below the exact ones (the infinite-well
+example above: $4.686<4.935$). Do not apply the monotonicity test to a
+finite-difference sequence.
+\end{remark}
+
+\section{Richardson extrapolation}
+
+If the error has the form $E(h)=E+C h^p+O(h^{p+2})$, then combining two
+resolutions cancels the leading term:
+\begin{equation}
+  E \approx E(h/2)+\frac{E(h/2)-E(h)}{2^p-1}.
+  \label{eq:richardson}
+\end{equation}
+For $p=2$ the denominator is $3$.
+
+\begin{example}[Infinite well, $p=2$]
+With $E(h=1/8)=4.871709919$ and $E(h=1/16)=4.918968217$:
+\[
+  E_{\rm ext}=4.918968217+\frac{4.918968217-4.871709919}{3}
+  =4.934720983,
+\]
+against the exact $4.934802201$: error $8.1\times10^{-5}$, down from
+$1.58\times10^{-2}$ (a factor of $200$). Extrapolation requires that $h$ be in
+the asymptotic regime and that round-off not dominate; applying it near the
+round-off floor amplifies noise.
+\end{example}
+
+\section{Knowing when to stop}
+
+Three stop signals:
+\begin{enumerate}[label=(\arabic*)]
+  \item the change between successive refinements is below the tolerance set
+        by \texttt{Numerics/03};
+  \item the refinement has reached the round-off floor
+        (roughly $u\kappa$ or $u\|H\|/|\lambda|$); further refinement makes
+        the error worse, as in the $\sin$ table;
+  \item the golden value and the independent-method value are within their
+        tolerances.
+\end{enumerate}
+
+Cost grows quickly---dense assembly is $O(N^3)$ in the naive sense, banded
+assembly is $O(Np^2)$, and the solve inherits the banded structure---so the
+last factor of $2$ in $N$ is expensive. The stopping point is set by the
+tolerance, not by ``one more doubling''.
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Refinement & truncation & round-off / cost \\
+\midrule
+$N\to2N$ & $\div\,2^{2p}$ & $\times$ cost; $\kappa$ may grow \\
+$R\to2R$ & tail $\div e^{2\kappa R}$ & $\times$ cost, high-$n$ regime \\
+$p\to p+1$ & order $+2$ & denser band, more assembly \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Exercises}
+
+\begin{enumerate}[label=\textbf{Exercise \arabic*.}, leftmargin=*]
+  \item For the central difference of $\sin$ at $x=1$, use the error model
+        \eqref{eq:total} to estimate the optimal $h$ and the best achievable
+        error. Compare with the tabulated value.
+
+  \item From the finite-difference well errors for $N=3,7,15,31$, estimate the
+        order $p$ by a least-squares fit of $\log e$ against $\log h$.
+
+  \item For the cubic-spline sequence $N=32,64,128$, compute the measured
+        order from consecutive ratios and explain why it is below $6$ but
+        clearly above $5$.
+
+  \item Estimate the box size needed for ten-digit accuracy of the $n=5$
+        hydrogen level, using $e^{-2R/n}$ and the turning point $2n^2$.
+        Compare with the rule $R\gtrsim4n^2$.
+
+  \item \textbf{Code test.} Implement the finite-difference radial solver for
+        $1s$ with $N=3,7,15,31$ interior points on $[0,1]$ for the infinite
+        well; verify (a) the error ratio is $4$ in the asymptotic regime;
+        (b) the errors are positive in magnitude and the sequence is
+        monotone; (c) apply Richardson extrapolation to the last two values
+        and check that the error drops by a factor of order $10^2$.
+\end{enumerate}
+
+\section{Where this sits in NSFS}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Item & Stage & Where it is used \\
+\midrule
+truncation vs round-off & 4 & choosing $h$, $N$ \\
+order measurement & 4 & validating the spline kernel \\
+what to vary & 4--6 & convergence tables in every test \\
+box-size convergence & 4--6 & choosing $R$ for high $n$ \\
+variational monotonicity & 4 & free correctness test \\
+Richardson & 4 & getting a better value from a sequence \\
+stopping criteria & all & tolerance-driven refinement \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}

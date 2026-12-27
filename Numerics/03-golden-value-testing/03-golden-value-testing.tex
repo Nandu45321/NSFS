@@ -1,0 +1,337 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\title{\textbf{Golden-Value Testing}}
+\author{NSFS --- Numerics 03}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A physics code fails silently: bugs look like physics. The defence is a set of
+trusted reference values, property tests that must hold regardless of the
+answer, and a tolerance derived from round-off rather than guessed. This note
+covers where golden values come from, how to compare floats, the three-level
+test pyramid, golden-file format and update policy, determinism, and the
+two-method cross-check. It is meant to be used from stage~1, not bolted on at
+the end.
+\end{abstract}
+
+\section*{Conventions}
+Atomic units and Hartree throughout; ``tolerance'' always means the acceptance
+bound of a test, not the accuracy of a solver. Values are computed in f64 with
+unit roundoff $u=2^{-53}=1.11\times10^{-16}$ (see \texttt{Numerics/01}).
+
+\tableofcontents
+
+\section{What a golden value is}
+
+\begin{definition}[Golden value]
+A \emph{golden value} is a trusted reference result against which a computed
+result is compared. It is stored with the parameters that make it unique and
+with a tolerance that encodes the expected numerical accuracy.
+\end{definition}
+
+Three admissible sources, in decreasing order of trust:
+
+\begin{enumerate}[label=(\arabic*)]
+  \item \textbf{Analytic.} Hydrogen $E_n=-1/(2n^2)$ Ha, node count $n-\ell-1$,
+        degeneracy $n^2$, the Sommerfeld--Dirac formula, $\alpha=1/137.036$,
+        partition of unity. These are exact statements and need no external
+        source.
+  \item \textbf{Published tables.} Known bench values from the literature,
+        with the paper cited and the units recorded.
+  \item \textbf{Independent code.} A second implementation (e.g.\ a
+        finite-difference radial solver) run on the same problem. Weaker than
+        the other two: two codes can share the same conceptual bug.
+\end{enumerate}
+
+Golden values for NSFS stage~4--6, with their sources:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Quantity & Value & Source \\
+\midrule
+hydrogen $1s$ energy & $-0.5$ Ha & analytic \\
+hydrogen $E_n$ & $-1/(2n^2)$ Ha & analytic \\
+nodes of $R_{n\ell}$ & $n-\ell-1$ & analytic (Sturm) \\
+degeneracy at level $n$ & $n^2$ & analytic \\
+$1s$ small-component fraction & $\alpha^2/4$ & perturbative \\
+Dirac $1s$ binding & $0.500006656$ Ha & Sommerfeld formula \\
+$2p$ fine structure & $\alpha^2/32$ Ha & Sommerfeld formula \\
+spline partition of unity & $\sum_iB_i(x)=1$ & exact identity \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Every golden value needs its provenance recorded; see \S5 for the metadata.
+
+\section{Tolerances}
+
+Never compare with \texttt{==}. Floating-point equality is a bit comparison,
+and the question you actually ask is ``is the diff within the accuracy the
+method can provide?''.
+
+\subsection{Absolute versus relative}
+
+For an expected value $b$ and computed value $a$:
+\[
+  \text{absolute: } |a-b|\le \mathrm{atol},
+  \qquad
+  \text{relative: } \frac{|a-b|}{|b|}\le \mathrm{rtol},
+  \qquad
+  \text{mixed: } |a-b|\le \mathrm{atol}+\mathrm{rtol}\,|b|.
+\]
+Absolute is mandatory when $b=0$ (e.g.\ $\langle 1s|z|1s\rangle=0$ by parity)
+or when $b$ is tiny compared with the scale of the problem. Relative is
+meaningful for large values.
+
+\subsection{Deriving the tolerance}
+
+A tolerance is the sum of three known effects:
+\begin{equation}
+  \mathrm{tol} \;\ge\; \text{discretisation error}
+  \;+\; \text{round-off floor}
+  \;+\; \text{modelling error},
+  \label{eq:tol}
+\end{equation}
+and each term is computed, not guessed:
+\begin{itemize}
+  \item discretisation: from the convergence study (\texttt{Numerics/02});
+        e.g.\ cubic splines on $N$ intervals give $O(N^{-6})$ in the
+        eigenvalue;
+  \item round-off: roughly $C\,u\,\kappa$ with $C$ a small constant and
+        $\kappa$ the relevant condition number (of $S$, or $\|H\|/|\lambda|$);
+        for a well-conditioned spline basis $\kappa(S)\approx20$ and
+        $u\kappa\approx2\times10^{-15}$;
+  \item modelling: reduced mass, finite box, omitted QED---documented
+        separately, never silently absorbed into the tolerance.
+\end{itemize}
+
+\begin{example}[Tolerances for the $1s$ eigenvalue]
+Cubic B-splines, $R=20$, uniform knots, $Z=1$. The computed energies are
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+$N$ & $E_1$ (Ha) & $E_1+\tfrac12$ & $\kappa(S)$ \\
+\midrule
+32  & $-0.499985403001$ & $1.46\times10^{-5}$ & $20.5$ \\
+64  & $-0.499999714642$ & $2.85\times10^{-7}$ & $20.5$ \\
+128 & $-0.499999994852$ & $5.15\times10^{-9}$ & $20.5$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+The round-off floor is $u\kappa\approx2.3\times10^{-15}$, far below all three
+errors, so the error is pure discretisation. The right tolerance depends on
+$N$: $10^{-6}$ for $N=64$, $10^{-8}$ for $N=128$---a single global tolerance
+cannot be correct for both resolutions.
+\end{example}
+
+\subsection{Using \texttt{approx}}
+
+Rust's \texttt{approx} crate replaces \texttt{==} with
+\texttt{assert\_abs\_diff\_eq!} and \texttt{assert\_relative\_eq!}:
+\begin{quote}
+\ttfamily
+use approx::\{assert\_abs\_diff\_eq, assert\_relative\_eq\};\\
+assert\_abs\_diff\_eq!(e, -0.5, epsilon = 1e-8);\\
+assert\_relative\_eq!(e, -0.5, max\_relative = 1e-9);
+\end{quote}
+Rules:
+
+\begin{enumerate}[label=(\arabic*)]
+  \item A relative assertion against an expected value of $0$ always fails or
+        degenerates; use absolute there.
+  \item \texttt{NaN} compares unequal to everything including itself; do not
+        write a tolerance test that silently accepts NaN (check
+        \texttt{is\_finite} first).
+  \item Reserved for bit-level tests (determinism, hashing) is the only
+        permitted use of \texttt{==}: when you mean the same bits, not the
+        same number.
+\end{enumerate}
+
+\section{The test pyramid}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Level & Example & What it catches \\
+\midrule
+unit & spline sum $=1$, $LL^{\mathsf T}=S$ & wrong kernel, wrong indexing \\
+integration & $1s$ energy $=-0.5$, $2p$ fine structure & wrong assembly, wrong units \\
+regression & stored energy array from a known-good run & accidental behaviour change \\
+property & symmetry, norm conservation, node counts & structural bugs \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Property tests}
+
+These assert a fact that must hold for any correct implementation, without
+needing a reference number:
+\begin{itemize}
+  \item partition of unity: $|\sum_i B_i(x)-1|<10^{-12}$ at random $x$;
+  \item orthonormality: $\int Y_{\ell m}^*Y_{\ell'm'}d\Omega=\delta$;
+  \item symmetry: $\|H-H^{\mathsf T}\|_\infty<10^{-12}\|H\|_\infty$, same for $S$;
+  \item norm conservation: $\big|\|\psi(t)\|^2-1\big|<10^{-10}$ over the run;
+  \item node counts: $n-\ell-1$ sign changes of $u$;
+  \item variational monotonicity: Ritz values decrease as the nested basis grows;
+  \item degeneracy: number of levels at $E_n$ is $n^2$;
+  \item selection rules: dipole matrix elements vanish unless
+        $\Delta\ell=\pm1$;
+  \item hermiticity of the dipole operator: $\langle i|z|j\rangle=\langle j|z|i\rangle$.
+\end{itemize}
+
+\begin{example}[A property test that catches a real bug]
+If the spline end conditions are wrong (one end spline not dropped), the
+partition of unity still holds, but the node count of the ground state becomes
+one instead of zero and the energy drifts. The node-count property catches it
+even though no golden number was touched.
+\end{example}
+
+\section{Golden files}
+
+For quantities too large to paste into a test (a radial function on 2000
+points, an array of levels), store a golden file with metadata:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Field & Example \\
+\midrule
+name & \texttt{hydrogen\_1s\_energy} \\
+quantity & energy \\
+units & hartree \\
+parameters & $Z=1$, $R=20$, $N=64$, degree $3$, 4 Gauss points \\
+value & $-0.499999714642$ \\
+tolerance & $1\times10^{-6}$ \\
+source & analytic $E=-1/(2n^2)$ \\
+code commit & git hash of the run \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Update policy.}
+A golden value may change only when the change is intentional and explained.
+The procedure is: (i) a code change changes the number; (ii) the new value is
+justified by an independent calculation (analysis, second method, published
+value); (iii) the diff is reviewed as part of the commit message; (iv) the
+old value is kept in the history, not ``fixed'' by running the code once and
+writing the output. Auto-regenerating golden files on test failure destroys
+the entire point of having them.
+
+\section{Determinism}
+
+\begin{definition}[Deterministic run]
+A run is \emph{deterministic} if the same input produces bit-identical output
+on the same machine and the same binary.
+\end{definition}
+
+Determinism requires
+\begin{enumerate}[label=(\arabic*)]
+  \item a fixed reduction order: parallel sums use a predetermined tree, not
+        atomics or work-stealing-dependent accumulation;
+  \item no data-dependent threading: the number of threads must not change the
+        summation order of a given reduction;
+  \item no uninitialised memory or hash-map iteration order in the result;
+  \item awareness that FMA contraction and libm (\texttt{sin}, \texttt{exp})
+        can differ by a few ulps between compiler versions or platforms---this
+        is deterministic per binary, not portable across machines.
+\end{enumerate}
+
+Kahan summation is \emph{not} by itself reproducible: it is accurate but the
+result still depends on the order of the terms (\texttt{Numerics/01}). A
+determinism test is: run the same computation twice, compare the bit patterns
+(not the values with a tolerance), and check they are equal.
+
+\section{Testing against a second method}
+
+Implement the same quantity two ways, e.g.\ finite-difference radial solver
+and B-spline Galerkin. They should agree within the tolerance of the worse
+method. This catches assembly bugs, sign errors, unit errors and basis
+errors---everything shared by the analysis but not by the two codes. It cannot
+catch a mistake present in the physics itself; that is what the analytic golden
+values are for.
+
+\section{Worked example: writing the test}
+
+For hydrogen $1s$ with cubic splines, $N=128$, the expected error is
+$5.1\times10^{-9}$ Ha (see the table in \S2.2) and the round-off floor is
+$\approx2.3\times10^{-15}$ Ha. A defensible test is
+\begin{quote}
+\ttfamily
+assert\_abs\_diff\_eq!(energy, -0.5, epsilon = 1e-8);
+\end{quote}
+with $10^{-8}$ chosen just above the $5.1\times10^{-9}$ discretisation error,
+and the round-off floor ignored in the choice because it is six orders of
+magnitude smaller. A test at $N=64$ must use $10^{-6}$; reusing $10^{-8}$ at
+$N=64$ would fail for a correct code.
+
+\begin{example}[A bug that looks like physics]
+A missing factor $\tfrac12$ in the kinetic term gives a ground energy that is
+plausible ($\approx-0.6$ Ha instead of $-0.5$), monotonically converges, and
+has no numerical symptom at all. Only the analytic golden value catches it.
+\end{example}
+
+\section{Exercises}
+
+\begin{enumerate}[label=\textbf{Exercise \arabic*.}, leftmargin=*]
+  \item Derive the tolerance for a test whose expected value is $0$, such as
+        the dipole element $\langle 1s|z|1s\rangle$. Why does a relative
+        tolerance fail there?
+
+  \item Write a predicate \texttt{close(a,b,atol,rtol)} implementing
+        $|a-b|\le\mathrm{atol}+\mathrm{rtol}|b|$ and test it on
+        $(a,b)=(0,0)$, $(10^{-30},0)$, $(1,1+10^{-9})$, and
+        $(a,b)=(\mathrm{NaN},\mathrm{NaN})$.
+
+  \item For the spline $1s$ values of \S2.2 choose tolerances for $N=32,64,128$
+        and justify each from the discretisation error. Could one tolerance be
+        used for all three? What would it be, and what would it miss?
+
+  \item Describe a legitimate reason to change a golden value and an
+        illegitimate one. What should be recorded in the commit for each?
+
+  \item \textbf{Code test.} Write property tests for:
+        (a) spline partition of unity $|\sum_iB_i(x)-1|<10^{-12}$;
+        (b) symmetry of $H$ and $S$ to $10^{-12}\|A\|_\infty$;
+        (c) norm conservation $|\|\psi\|^2-1|<10^{-10}$ over $10^4$ steps of
+        the two-level model;
+        (d) determinism: run the $1s$ solver twice, compare the bit patterns
+        of the energy and eigenvector; they must be identical.
+\end{enumerate}
+
+\section{Where this sits in NSFS}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Item & Stage & Where it is used \\
+\midrule
+golden values & 1 onward & every solver, every stage \\
+tolerance derivation & 4 & tests of energies and matrices \\
+property tests & 4--7 & kernels, conservation, selection rules \\
+golden files & 4--6 & radial functions, level arrays \\
+determinism & all & parallel reductions, regression runs \\
+second method & 4 & FD versus B-splines \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}
