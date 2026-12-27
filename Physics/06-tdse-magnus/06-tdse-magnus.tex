@@ -32,6 +32,14 @@ and then in the velocity gauge. The test hierarchy is a two-level Rabi
 oscillation first and a driven hydrogen atom second.
 \end{abstract}
 
+\section*{Conventions}
+Atomic units; $\hat\Omega$ (with a hat) is always the Magnus generator of
+\S6, and the drive amplitude of \S7 is written $\Omega_L$ (on-resonance Rabi
+frequency). The generalized Rabi frequency is
+$\Omega_R=\sqrt{\Omega_L^2+\Delta^2}$. The dipole field is written
+$\hat H_{\rm int}=E(t)\hat z$ in the length gauge, with the electron charge
+$-1$.
+
 \tableofcontents
 
 \section{The equation and its propagator}
@@ -198,11 +206,11 @@ missing term) and the global error is $O(h^4)$. Practical controls:
         difference by 16; if it does not, the error is not yet in the
         asymptotic regime.
   \item \textbf{Compare with second order.} The difference between
-        $\Omega^{[4]}$ and $\Omega_2$ estimates the error directly.
+        $\hat\Omega^{[4]}$ and $\hat\Omega_2$ estimates the error directly.
   \item \textbf{Choose $h$ from the fastest scale.} For a laser of frequency
         $\omega$ and amplitude $E_0$, the drive period $2\pi/\omega$ and the
-        Rabi frequency $\Omega$ set $h\lesssim 1/(20\omega)$ and
-        $h\lesssim 1/(50\Omega)$.
+        Rabi frequency $\Omega_L$ set $h\lesssim 1/(20\omega)$ and
+        $h\lesssim 1/(50\Omega_L)$.
   \item \textbf{Check unitarity.} $\|\psi\|^2$ must stay constant to
         $10^{-12}$ per step.
 \end{enumerate}
@@ -214,21 +222,21 @@ missing term) and the global error is $O(h^4)$. Practical controls:
 Take
 \[
   \hat H(t) = \frac{\omega_0}{2}\sigma_z
-  + \frac{\Omega}{2}\cos(\omega t)\,\sigma_x .
+  + \frac{\Omega_L}{2}\cos(\omega t)\,\sigma_x .
 \]
 In the rotating-wave approximation with detuning $\Delta = \omega_0-\omega$,
 \[
-  P_e(t) = \frac{\Omega^2}{\Omega^2+\Delta^2}
+  P_e(t) = \frac{\Omega_L^2}{\Omega_L^2+\Delta^2}
   \sin^2\!\left(\frac{\Omega_R t}{2}\right),
   \qquad
-  \Omega_R = \sqrt{\Omega^2+\Delta^2}.
+  \Omega_R = \sqrt{\Omega_L^2+\Delta^2}.
 \]
 On resonance ($\Delta=0$) the population oscillates between the two levels;
-at $t=\pi/\Omega$ it is fully transferred ($\pi$ pulse). The circularly
+at $t=\pi/\Omega_L$ it is fully transferred ($\pi$ pulse). The circularly
 polarised field
 \[
   \hat H(t) = \frac{\omega_0}{2}\sigma_z
-  + \frac{\Omega}{2}\left(\cos\omega t\,\sigma_x+\sin\omega t\,\sigma_y\right)
+  + \frac{\Omega_L}{2}\left(\cos\omega t\,\sigma_x+\sin\omega t\,\sigma_y\right)
 \]
 has the same formula without the rotating-wave approximation (exact in the
 rotating frame).
@@ -237,12 +245,12 @@ rotating frame).
 
 \begin{example}[Rabi pulses]
 Take $\omega_0 = 0.375$ Ha and a resonant drive $\omega=\omega_0$ with
-$\Omega=0.01$ Ha. Then $\Omega_R=0.01$ and the $\pi$-pulse time is
+$\Omega_L=0.01$ Ha. Then $\Omega_R=0.01$ and the $\pi$-pulse time is
 \[
-  t_\pi = \frac{\pi}{\Omega} = 314.16\ \text{a.u.} = 7.60\ \text{fs}.
+  t_\pi = \frac{\pi}{\Omega_L} = 314.16\ \text{a.u.} = 7.60\ \text{fs}.
 \]
 With detuning $\Delta=0.01$ Ha the maximum transfer is
-$\Omega^2/(\Omega^2+\Delta^2)=\tfrac12$ and the oscillation period is
+$\Omega_L^2/(\Omega_L^2+\Delta^2)=\tfrac12$ and the oscillation period is
 $2\pi/\Omega_R = 444.3$ a.u. $=10.75$ fs.
 \end{example}
 
@@ -266,7 +274,7 @@ spherical harmonics, dipole matrix elements and time integration.
 
 \begin{enumerate}[label=\textbf{Exercise \arabic*.}, leftmargin=*]
   \item Starting from $\hat H(t)=\frac{\omega_0}{2}\sigma_z
-        +\frac{\Omega}{2}\cos(\omega t)\sigma_x$, change to the rotating frame,
+        +\frac{\Omega_L}{2}\cos(\omega t)\sigma_x$, change to the rotating frame,
         drop the counter-rotating term, and derive the Rabi formula above.
 
   \item Show that a unitary $\hat U$ preserves the norm and that the
@@ -274,7 +282,7 @@ spherical harmonics, dipole matrix elements and time integration.
         $\hat\Omega^{[4]}$ is Hermitian.
 
   \item Show that $\hat\Omega_2$ vanishes for a constant Hamiltonian. Then
-        argue why the $\Omega_1$ truncation is exact in that case but not
+        argue why the $\hat\Omega_1$ truncation is exact in that case but not
         when the field is turned on.
 
   \item For $1s$ plus $2p$ of hydrogen, compute the beat period and the
@@ -283,10 +291,11 @@ spherical harmonics, dipole matrix elements and time integration.
 
   \item \textbf{Code test.} Integrate the two-level system with
         $\hat\Omega^{[4]}$ and compare with the Rabi formula.
-        (a) On resonance with $\Omega=0.01$, check the population at
-        $t=\pi/\Omega$ is $1$ to $10^{-3}$ and the norm error is $<10^{-12}$.
+        (a) On resonance with $\Omega_L=0.01$, check the population at
+        $t=\pi/\Omega_L$ is $1$ to $10^{-3}$ and the norm error is $<10^{-12}$.
         (b) Halve the step and check the global error drops by 16.
-        (c) Check the detuned maximum transfer is $\Omega^2/(\Omega^2+\Delta^2)$.
+        (c) Check the detuned maximum transfer is
+        $\Omega_L^2/(\Omega_L^2+\Delta^2)$.
 \end{enumerate}
 
 \section{Where this sits in NSFS}

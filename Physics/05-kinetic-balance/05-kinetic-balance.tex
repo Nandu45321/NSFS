@@ -36,6 +36,15 @@ produce plausible-looking wrong numbers.
 
 \tableofcontents
 
+\section*{Conventions}
+$c=1/\alpha$ with $\alpha$ the fine-structure constant. The radial large and
+small components are $P=rG$, $Q=rF$, normalised by
+$\int_0^\infty(|P|^2+|Q|^2)\,dr=1$. The map $\kappa\leftrightarrow\ell$ is the
+one of \texttt{Physics/04}: $\ell=\kappa$ for $\kappa>0$ and
+$\ell=-\kappa-1$ for $\kappa<0$. The decay constant of the exponential
+examples is $\beta$; $\alpha$ is reserved for the fine-structure constant.
+
+
 \section{Why the variational argument fails for Dirac}
 
 For a Schr\"odinger operator bounded below, the Rayleigh quotient
@@ -251,9 +260,11 @@ and no such control.
         $10^{-6}$ Ha.
         (b) Count eigenvalues in $(-c^2,c^2)$; with DKB the count must be
         zero.
-        (c) Show that the small-component norm satisfies
-        $\langle\chi|\chi\rangle\approx \alpha^2/4\,\langle\phi|\phi\rangle$
-        for the $1s$ state, and explain the factor.
+        (c) With the normalisation above and the virial value
+        $\langle p^2\rangle=1$ for the $1s$ state, show that the
+        small-component norm obeys
+        $\langle\chi|\chi\rangle=\frac{\alpha^2}{4}\langle\phi|\phi\rangle$,
+        and explain where the factor $4$ comes from.
 \end{enumerate}
 
 \section{Where this sits in NSFS}
