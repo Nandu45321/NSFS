@@ -1,3 +1,3 @@
-# B-splines: knot vectors, Cox-de Boor recursion, partition of unity
+# B-splines
 
-Not started yet.
+Note: [`03-b-splines.tex`](03-b-splines.tex) — compiled: [`03-b-splines.pdf`](03-b-splines.pdf)

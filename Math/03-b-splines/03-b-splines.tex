@@ -1,0 +1,341 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\title{\textbf{B-splines}}
+\author{NSFS --- Math 03}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+B-splines are the basis in which NSFS represents the one-electron wavefunction.
+They give a sparse banded Hamiltonian, exact polynomial integration on every
+knot interval, and the flexibility to resolve both the nuclear cusp and the
+asymptotic tail. This note develops the knot vector, the Cox--de Boor
+recursion, the properties that make the matrices well behaved, and the
+atomic-physics conventions (exponential knots, Dirichlet end conditions).
+\end{abstract}
+
+\tableofcontents
+
+\section{Why not one global polynomial}
+
+Fitting a single polynomial through $n$ equally spaced points on $[-1,1]$
+diverges near the endpoints as $n$ grows: the \emph{Runge phenomenon}. The
+usual example is the Runge function $1/(1+25x^2)$, whose interpolating
+polynomial oscillates with error $\sim 1$ at the ends for $n=10$--$20$ even
+though the function is analytic.
+
+The fix is local: piecewise polynomials, with each piece carrying its own
+coefficients and low degree. B-splines are a particular, numerically stable
+basis for piecewise polynomials that leaves the basis functions themselves
+local, non-negative and orthonormal-ish under integration (partition of
+unity).
+
+\section{Knot vectors and degrees}
+
+\begin{definition}[Knot vector, degree, basis count]
+A \emph{knot vector} is a non-decreasing sequence
+\[
+  T = (t_0, t_1, \dots, t_{n+p+1}), \qquad t_0 \le t_1 \le \dots \le t_{n+p+1}.
+\]
+The integer $p \ge 0$ is the \emph{degree}; $k = p+1$ is the \emph{order}.
+A knot is \emph{simple} if it appears once, \emph{repeated} otherwise. The
+basis consists of $n+1$ functions $B_{0,p}, \dots, B_{n,p}$.
+\end{definition}
+
+The basis is defined on the \emph{active} interval $[t_p, t_{n+1}]$; knots
+outside it only close the ends of the basis functions.
+
+\begin{definition}[Clamped knot vector]
+A knot vector is \emph{clamped} (or open) if
+\[
+  t_0 = t_1 = \dots = t_p = a, \qquad
+  t_{n+1} = t_{n+2} = \dots = t_{n+p+1} = b.
+\]
+Then the basis reproduces functions on $[a,b]$ and the first and last splines
+satisfy $B_{0,p}(a)=1$, $B_{n,p}(b)=1$.
+\end{definition}
+
+A uniform interior grid with clamped ends is the default; the atomic problem
+needs the slightly more unusual \emph{exponentially graded} knot vector of
+\S7.
+
+\section{The Cox--de Boor recursion}
+
+The order-$0$ splines are indicator functions of the knot intervals:
+\[
+  B_{i,0}(x) = \begin{cases}
+    1, & t_i \le x < t_{i+1},\\
+    0, & \text{otherwise},
+  \end{cases}
+\]
+and higher orders are built from the lower ones:
+\begin{equation}
+  B_{i,p}(x)
+  = \frac{x - t_i}{t_{i+p} - t_i} B_{i,p-1}(x)
+  + \frac{t_{i+p+1} - x}{t_{i+p+1} - t_{i+1}} B_{i+1,p-1}(x),
+  \label{eq:cox}
+\end{equation}
+with the convention $0/0 = 0$. The second term is the reflected argument; both
+weights are in $[0,1]$ on the support, so \eqref{eq:cox} is a convex
+combination and no cancellation occurs. This is why the recursion is stable to
+work in.
+
+\begin{example}[$p=2$, a hand evaluation]
+Let the knot vector be
+\[
+  T = (0,0,0,1,2,2,2).
+\]
+There are $n+1 = 4$ quadratic splines $B_{0,2},B_{1,2},B_{2,2},B_{3,2}$.
+Evaluate at $x = 1.5$.
+
+\emph{Order 0:} only $B_{3,0}=1$ (since $1 \le 1.5 < 2$).
+
+\emph{Order 1:}
+\[
+  B_{2,1}(1.5) = \frac{2-1.5}{2-1} = 0.5, \qquad
+  B_{3,1}(1.5) = \frac{1.5-1}{2-1} = 0.5,
+\]
+all others zero.
+
+\emph{Order 2:}
+\begin{align*}
+  B_{1,2}(1.5) &= \frac{2-1.5}{2-0}\,B_{2,1}(1.5) = \frac{0.5}{2}\cdot 0.5 = 0.125,\\
+  B_{2,2}(1.5) &= \frac{1.5}{2}\,B_{2,1}(1.5) + \frac{2-1.5}{2-1}\,B_{3,1}(1.5)
+                = 0.375 + 0.25 = 0.625,\\
+  B_{3,2}(1.5) &= \frac{1.5-1}{2-1}\,B_{3,1}(1.5) = 0.25 .
+\end{align*}
+So $(B_{0,2},B_{1,2},B_{2,2},B_{3,2})(1.5) = (0, 0.125, 0.625, 0.25)$, sum
+$1$.
+\end{example}
+
+\section{Properties}
+
+\begin{theorem}[Partition of unity]
+For $x \in [t_p, t_{n+1}]$,
+\[
+  \sum_{i=0}^{n} B_{i,p}(x) = 1.
+\]
+\end{theorem}
+
+\begin{proof}
+Induct on $p$. For $p=0$ the indicators of consecutive intervals cover the
+support exactly once. Assume the claim for $p-1$. Substituting \eqref{eq:cox}
+and reindexing the second sum, the coefficient of $B_{j,p-1}$ becomes
+\[
+  \frac{x - t_j}{t_{j+p} - t_j} + \frac{t_{j+p} - x}{t_{j+p} - t_j} = 1,
+\]
+with the terms at the boundary interpreted as $0$ by the $0/0$ convention.
+Summing gives $\sum_j B_{j,p-1}$ times one, which is $1$ by the induction
+hypothesis.
+\end{proof}
+
+\begin{theorem}[Local support and non-negativity]
+$B_{i,p}(x) \ge 0$, and $B_{i,p}(x) = 0$ for $x \notin [t_i, t_{i+p+1}]$. Each
+B-spline overlaps at most $p+1$ of its neighbours, so the overlap matrix $S$
+is banded with half-bandwidth $p$.
+\end{theorem}
+
+\begin{proof}
+Non-negativity is immediate from \eqref{eq:cox}: both coefficients are ratios
+of non-negative differences, hence in $[0,1]$, and the base case is $0$ or $1$.
+Support follows by induction from the support of the two $B_{\cdot,p-1}$ terms
+combined with the recurrence.
+\end{proof}
+
+\begin{theorem}[Smoothness]
+At a knot of multiplicity $m$ the splines are $C^{\,p-m}$; between knots they
+are polynomials of degree $p$. A simple interior knot gives $C^{p-1}$.
+\end{theorem}
+
+\begin{proof}[Sketch]
+The $p=0$ splines are discontinuous at knots ($m=1$ gives $C^{-1}$
+formally---Sect.~3 convention). Each application of \eqref{eq:cox} raises the
+degree by one and the differentiability by one because the two pieces agree to
+order $p-1$ at a simple knot; a letter of multiplicity $m$ consumes $m-1$ of
+those degrees in the matching conditions.
+\end{proof}
+
+\begin{remark}
+For the atomic calculation, $p=3$ (cubic) on a mesh of tens of knots is the
+common choice: $C^2$ everywhere, local support of four intervals, and a
+four-band overlap matrix.
+\end{remark}
+
+\section{Derivatives}
+
+Differentiating \eqref{eq:cox} gives a recursion in lower-order splines:
+\begin{equation}
+  \frac{d}{dx} B_{i,p}(x)
+  = \frac{p}{t_{i+p} - t_i} B_{i,p-1}(x)
+  - \frac{p}{t_{i+p+1} - t_{i+1}} B_{i+1,p-1}(x).
+  \label{eq:deriv}
+\end{equation}
+The second derivative is the same formula applied twice. The kinetic matrix
+$H_{ij}^{\rm kin} = \frac12\int B_i'(x)\,B_j'(x)\,dx$ therefore involves only
+degree $p-1$ polynomials and is banded with half-bandwidth $p-1$.
+
+\begin{example}[A derivative check]
+For $T=(0,0,0,1,2,2,2)$ and $p=2$ the derivative recursion \eqref{eq:deriv}
+gives
+\[
+  B'_{2,2}(x)
+  = \frac{2}{2-0}B_{2,1}(x) - \frac{2}{2-1}B_{3,1}(x)
+  = (2-x) - 2(x-1) = 4 - 3x .
+\]
+At $x=1.5$ this is $-0.5$. Directly, on $[1,2]$,
+$B_{2,2}(x) = \frac{x(2-x)}{2} + (2-x)(x-1)$, whose derivative is also $4-3x$.
+At the knot $x=1$ the left derivative ($x$, from $B_{2,2}(x)=x^2/2$ on $[0,1]$)
+and the right derivative ($4-3(1)=1$) agree, consistent with $C^1$.
+\end{example}
+
+\section{Expanding a function and fitting}
+
+Write
+\[
+  f(x) \approx \sum_i c_i B_i(x).
+\]
+The coefficients are not simply point values: $B_i$ are not orthogonal. The
+least-squares fit minimizes $\int |f - \sum c_i B_i|^2$, giving the normal
+equations
+\[
+  G c = b, \qquad G_{ij} = \int B_i(x) B_j(x)\,dx,\quad
+  b_i = \int B_i(x) f(x)\,dx .
+\]
+$G$ is symmetric positive definite and banded; the integrals are computed
+exactly per knot interval by the Gauss--Legendre rule of \texttt{Math/04},
+with $p+1$ points per interval for the degree-$2p$ integrand.
+
+\begin{example}[Linear fit, $n=2$]
+On $[0,1]$ with knots $(0,0,1,1)$ and $p=1$,
+$B_0(x) = 1-x$, $B_1(x) = x$. Fit $f(x)=x$. Then
+\[
+  G = \begin{pmatrix}1/3 & 1/6\\ 1/6 & 1/3\end{pmatrix}, \qquad
+  b = \begin{pmatrix}1/6\\ 1/3\end{pmatrix},
+  \qquad G^{-1} = \begin{pmatrix}4 & -2\\ -2 & 4\end{pmatrix},
+\]
+so $c = G^{-1} b = (0, 1)^{\mathsf T}$: the fit is exact, as it must be since
+$x$ lies in the span.
+\end{example}
+
+\section{Atomic physics specifics}
+
+\subsection{Exponential knot spacing}
+
+The physics spans many length scales: the $1s$ orbital of hydrogen has radius
+$\sim 1$ (Bohr), while the tail needs to be resolved out to $R \sim 20$--$100$
+Bohr. A uniform grid wastes points far from the nucleus. Use a graded mesh
+\[
+  t_i = a + (b-a)\,\frac{e^{\alpha i/N} - 1}{e^{\alpha} - 1},
+  \qquad i = 0,\dots,N,
+\]
+with $\alpha \sim 4$--$8$. Choose $N$ so that the ratio of consecutive knot
+spacings is about $1.1$--$1.2$ at the nucleus.
+
+\subsection{Dirichlet ends}
+
+With a clamped knot vector, $B_{0,p}(a) = 1$ and $B_{n,p}(b) = 1$ while all
+other splines vanish at the endpoints. To enforce
+\[
+  u(a) = u(b) = 0
+\]
+drop $B_{0,p}$ and $B_{n,p}$ from the basis; the remaining interior splines
+satisfy the boundary conditions identically. For the radial equation the
+condition at the origin is $u(0)=0$, and the outer condition is
+$u(R)=0$ at a radius large enough that the wavefunction has decayed.
+
+\subsection{The model}
+
+For the radial Coulomb problem the substitution $u(r) = rR(r)$ turns
+\[
+  -\frac12 R'' - \frac1r R' + \frac{\ell(\ell+1)}{2r^2} R + V(r) R = E R
+\]
+into the one-dimensional form
+\[
+  -\frac12 u'' + \left(\frac{\ell(\ell+1)}{2r^2} + V(r)\right) u = E u,
+  \qquad u(0)=0 .
+\]
+The standard reference for the B-spline technology in this setting is
+\textsc{Bachau et al.}, ``Applications of B-splines in atomic and molecular
+physics'', \emph{Rep.\ Prog.\ Phys.}\ \textbf{64}, 1815 (2001).
+
+\subsection{Matrix elements}
+
+With $u(r) = \sum_i c_i B_i(r)$,
+\[
+  S_{ij} = \int B_i B_j\,dr,\qquad
+  T_{ij} = \frac12\int B_i' B_j'\,dr,
+\]
+\[
+  V_{ij} = \int B_i(r)\left[\frac{\ell(\ell+1)}{2r^2} + V(r)\right]B_j(r)\,dr .
+\]
+The $1/r$ and $1/r^2$ factors are evaluated analytically on the Coulomb part or
+with a finer quadrature; they are not polynomial and are not exact with a
+fixed rule. The general problem $Hc = ESc$ is then solved by the Cholesky
+reduction of \texttt{Math/02}.
+
+\section{Exercises}
+
+\begin{enumerate}[label=\textbf{Exercise \arabic*.}, leftmargin=*]
+  \item With knots $(0,0,1,2,2)$ and degree $p=1$, write out the three linear
+        B-splines explicitly and evaluate them at $x=1.5$. Verify partition of
+        unity.
+
+  \item Use \eqref{eq:deriv} to compute the derivative of the quadratic
+        $B_{2,2}$ of the worked example at $x=1.5$ and at $x=1.2$, and compare
+        with direct differentiation. Explain the discrepancy at the knot.
+
+  \item Prove by induction that the B-splines satisfy the partition of unity.
+        Then derive the local support property from the recursion.
+
+  \item Show that a cubic ($p=3$) B-spline basis with simple interior knots is
+        $C^2$ across each interior knot, and that the second derivative is
+        piecewise linear. What is the minimal knot multiplicity that makes it
+        discontinuous?
+
+  \item \textbf{Code test.} Implement Cox--de Boor evaluation for an arbitrary
+        clamped knot vector. For 1000 random points in $[t_p,t_{n+1}]$ and
+        $p=3$, assert:
+        \[
+          \left|\sum_{i} B_{i,p}(x) - 1\right| < 10^{-12},\qquad
+          B_{i,p}(x) \ge 0,
+        \]
+        and that $B_{i,p}(x)=0$ outside its support. Then check \eqref{eq:deriv}
+        against a central finite difference to $O(10^{-7})$ at a non-knot
+        point.
+\end{enumerate}
+
+\section{Where this sits in NSFS}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Item & Stage & Where it is used \\
+\midrule
+Cox--de Boor & 2 & basis evaluation for the 1D solver \\
+Overlap/kinetic assembly & 3 & Gauss--Legendre per knot interval \\
+Exponential knots & 6 & radial mesh \\
+Dirichlet ends & 2 & $u(0)=u(R)=0$ by dropping the end splines \\
+Banded $H, S$ & 4 & Cholesky reduction \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}

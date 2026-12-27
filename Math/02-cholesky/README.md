@@ -1,3 +1,3 @@
-# Cholesky decomposition (turning the generalized problem into a normal one)
+# Cholesky decomposition
 
-Not started yet.
+Note: [`02-cholesky.tex`](02-cholesky.tex) — compiled: [`02-cholesky.pdf`](02-cholesky.pdf)

@@ -1,0 +1,288 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+
+\title{\textbf{The Matrix Exponential and the Magnus Expansion}}
+\author{NSFS --- Math 05}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+The time-dependent Schr\"odinger equation is
+$i\,\dot\psi = H(t)\psi$. Its propagator is a matrix exponential in the
+time-independent case, and a \emph{time-ordered} exponential in general. The
+Magnus expansion rewrites the latter as the exponential of a Hermitian
+generator, which is what makes a numerical integrator preserve unitarity.
+\end{abstract}
+
+\tableofcontents
+
+\section{Definition and the differential equation}
+
+\begin{definition}
+For $A \in \C^{n\times n}$,
+\[
+  e^{A} = \sum_{k=0}^{\infty} \frac{A^k}{k!}.
+\]
+The series converges absolutely for every $A$.
+\end{definition}
+
+\begin{theorem}
+$U(t) = e^{At}$ is the unique solution of $\dot U = A U$, $U(0) = I$.
+\end{theorem}
+
+\begin{proof}
+Differentiating the series term by term gives $\dot U = A e^{At} = AU$; the
+initial value is the $k=0$ term. Uniqueness is the standard uniqueness theorem
+for linear ODEs.
+\end{proof}
+
+Hence
+\[
+  i\,\dot\psi = H\psi \quad\Longrightarrow\quad
+  \psi(t) = e^{-iHt}\psi(0)
+\]
+when $H$ is constant.
+
+\section{The static case: phases, not a matrix exponential}
+
+If $H = Q\Lambda Q^\dagger$ with $\Lambda = \operatorname{diag}(E_1,\dots,E_n)$,
+then
+\[
+  e^{-iHt} = Q\,e^{-i\Lambda t}\,Q^\dagger,
+  \qquad
+  e^{-i\Lambda t} = \operatorname{diag}\left(e^{-iE_1t},\dots,e^{-iE_nt}\right).
+\]
+Propagation in the eigenbasis is a pure phase on each component. A solver that
+already has the eigenvalues and eigenvectors therefore never needs a Pad\'e
+approximant: multiply by $\exp(-iE_j t)$ and transform back.
+
+\begin{example}[Two levels]
+$H = \tfrac{\omega}{2}\sigma_z = \operatorname{diag}(\omega/2,-\omega/2)$ gives
+\[
+  e^{-iHt} = \operatorname{diag}\left(e^{-i\omega t/2},\, e^{i\omega t/2}\right).
+\]
+The populations $|c_1|^2,|c_2|^2$ are constant, and the relative phase rotates
+at frequency $\omega$.
+\end{example}
+
+\section{Unitarity}
+
+\begin{theorem}
+If $H$ is Hermitian then $U(t) = e^{-iHt}$ is unitary.
+\end{theorem}
+
+\begin{proof}
+Since $H$ is Hermitian, $(-iH)^\dagger = iH = -(-iH)$. Therefore
+\[
+  \left(e^{-iHt}\right)^\dagger = e^{iHt}\left(=e^{-(-iH)^\dagger t}\right),
+\]
+and the series multiplications give
+$e^{iHt}e^{-iHt} = e^{iHt-iHt} = I$. Equivalently, the norm
+$\|\psi(t)\|^2 = \psi(0)^\dagger e^{iHt}e^{-iHt}\psi(0)$ is conserved.
+\end{proof}
+
+A numerical scheme that does not preserve unitarity drifts the norm and can
+change the energy of a closed system. The Magnus scheme below preserves it by
+construction because it exponentiates a Hermitian generator.
+
+\section{Time-dependent Hamiltonians and time ordering}
+
+For $i\dot\psi = H(t)\psi$ with $[H(t),H(t')] \ne 0$, the solution is
+\begin{equation}
+  U(t,t_0) = \mathcal{T}\exp\left(-i\int_{t_0}^{t} H(s)\,ds\right),
+  \label{eq:te}
+\end{equation}
+where $\mathcal{T}$ orders the factors by time, earliest on the right. You
+cannot simply exponentiate $\int H\,ds$.
+
+\begin{example}[Why order matters]
+Let $H(t)=H_1$ on $[0,\tfrac12]$ and $H(t)=H_2$ on $[\tfrac12,1]$. Then
+\[
+  U = e^{-iH_2/2}\,e^{-iH_1/2},
+\]
+whereas $\exp(-i\int H)=\exp\left(-i\tfrac{H_1+H_2}{2}\right)$. These differ
+whenever $[H_1,H_2]\ne0$; for $H_1=\sigma_x$, $H_2=\sigma_y$ the commutator is
+$2i\sigma_z$, so the naive exponential has the wrong rotation axis.
+\end{example}
+
+\section{Commutators and the Baker--Campbell--Hausdorff formula}
+
+The BCH formula expresses the logarithm of a product:
+\[
+  \log\left(e^{X}e^{Y}\right)
+  = X + Y + \frac12[X,Y]
+  + \frac{1}{12}[X,[X,Y]] - \frac{1}{12}[Y,[X,Y]] + \cdots .
+\]
+It is the error term you see when you approximate
+$\mathcal{T}e^{-i\int H}$ by a product of exponentials of one time slice; and
+it is the engine of the Magnus expansion in the next section.
+
+\section{The Magnus expansion}
+
+Write $U(t) = \exp(-i\Omega(t))$ with $\Omega(0)=0$ and $\Omega$ Hermitian.
+Then $\Omega$ has a series
+\begin{equation}
+  \Omega(t) = \Omega_1(t) + \Omega_2(t) + \Omega_3(t) + \cdots,
+  \label{eq:magnus}
+\end{equation}
+with
+\begin{align}
+  \Omega_1(t) &= \int_0^t H(t_1)\,dt_1, \label{eq:om1}\\
+  \Omega_2(t) &= -\frac{i}{2}\int_0^t dt_1\int_0^{t_1} dt_2\,
+                 [H(t_1),H(t_2)] . \label{eq:om2}
+\end{align}
+Every term is Hermitian: $\Omega_1$ is an integral of Hermitian matrices, and
+$[H_1,H_2]$ is anti-Hermitian whose product with $-i$ is Hermitian. Truncating
+\eqref{eq:magnus} and exponentiating therefore gives a unitary approximation
+of $U$.
+
+\begin{theorem}[Order of the truncation]
+With $\Omega$ truncated after $\Omega_m$ and a step of length $T$, the error is
+$O(T^{m+1})$ for the propagator, and the approximation is unitary to all
+orders.
+\end{theorem}
+
+\begin{proof}[Sketch]
+The series \eqref{eq:magnus} comes from substituting
+$U=e^{-i\Omega}$ into $i\dot U = HU$ and integrating, using BCH to keep the
+commutator structure. The $T$ power of $\Omega$ equals the number of time
+integrals, so the $(m+1)$-th term is $O(T^{m+1})$. Unitarity follows from the
+Hermiticity of each term.
+\end{proof}
+
+\subsection{Fourth order with two Gauss points}
+
+For a step $[t_n, t_n+h]$ with
+\[
+  c_1 = \frac12 - \frac{\sqrt3}{6}, \qquad
+  c_2 = \frac12 + \frac{\sqrt3}{6},
+\]
+and $H_1 = H(t_n + c_1 h)$, $H_2 = H(t_n + c_2 h)$, the fourth-order Magnus
+generator is
+\begin{equation}
+  \Omega^{[4]} = \frac{h}{2}(H_1 + H_2)
+  - \frac{i\sqrt3\,h^2}{12}[H_1,H_2],
+  \qquad U \approx e^{-i\Omega^{[4]}} .
+  \label{eq:m4}
+\end{equation}
+This is the scheme to implement for the time-dependent solver: two evaluations
+of $H$ per step, one commutator, one exponential, and second-order accuracy on
+the time-dependent state (fourth order on the generator).
+
+\begin{example}[A rotating two-level field]
+Take
+\[
+  H(t) = \frac{\Omega}{2}\left(\cos(\omega t)\,\sigma_x
+        + \sin(\omega t)\,\sigma_y\right).
+\]
+Then
+\[
+  [H(t_1),H(t_2)] = -\frac{i\Omega^2}{2}\sin\bigl(\omega(t_1-t_2)\bigr)\sigma_z,
+\]
+and the integrals are elementary:
+\[
+  \Omega_1 = \frac{\Omega}{2\omega}
+  \left(\sin(\omega T)\,\sigma_x + \bigl(1-\cos(\omega T)\bigr)\sigma_y\right),
+\]
+\[
+  \Omega_2 = -\frac{\Omega^2}{4\omega}
+  \left(T - \frac{\sin(\omega T)}{\omega}\right)\sigma_z .
+\]
+As $\omega\to0$ the field becomes constant, $\Omega_1\to (\Omega T/2)\sigma_x$,
+and $\Omega_2\to 0$; the expansion reduces to the static solution. The $O(T^3)$
+term of the exact propagator is reproduced by $-\frac{i}{2}\Omega_2$.
+\end{example}
+
+\section{Computing $e^{A}$ numerically}
+
+\begin{enumerate}[label=(\arabic*)]
+  \item \textbf{Eigen-decomposition.} If $A$ is diagonalizable,
+        $e^A = Q e^{\Lambda}Q^{-1}$, with scalar exponentials on the diagonal.
+        This is what the solver needs for a Hermitian $H$: use the spectral
+        decomposition already computed by \texttt{Math/01}, no new machinery.
+  \item \textbf{Pad\'e with scaling and squaring.} For a general $A$, choose $s$
+        so that $\|A\|/2^s \le \theta$, approximate $e^{A/2^s}$ by the
+        $[m/m]$ Pad\'e approximant (Higham recommends $m=13$, $\theta\approx
+        5.4$), then square $s$ times: $e^A = (e^{A/2^s})^{2^s}$. Accuracy is
+        near machine precision, cost $O(n^3)$.
+  \item \textbf{Krylov (Lanczos).} For a large sparse Hermitian $H$ and a
+        single vector, build the Lanczos tridiagonal $T_k$ from $H$ and $v$,
+        then approximate $e^{-iHt}v$ by
+        $e^{-iHt}v \approx V_k e^{-iT_k t} e_1\,\|v\|$. Cost $O(nnz\cdot k)$.
+  \item \textbf{Taylor with scaling.} For small $\|A\|$ the direct series with
+        $\sim 20$ terms is enough and is what the fourth-order Magnus step
+        needs in practice.
+\end{enumerate}
+
+\begin{remark}
+Never compute $e^{A}$ by forming $A^k$ without scaling when $\|A\|$ is large:
+the intermediate powers overflow and the series has catastrophic cancellation.
+Scale first, square afterwards.
+\end{remark}
+
+\section{Exercises}
+
+\begin{enumerate}[label=\textbf{Exercise \arabic*.}, leftmargin=*]
+  \item Show that $e^{A+B} = e^A e^B$ if $[A,B]=0$, and give a $2\times2$
+        example with $[A,B]\ne0$ where it fails. (Use Pauli matrices.)
+
+  \item Prove that $e^{-iHt}$ is unitary for Hermitian $H$, and that the norm
+        of $\psi(t)=e^{-iHt}\psi(0)$ is conserved.
+
+  \item Compute $e^{At}$ explicitly for
+        $A=\begin{pmatrix}0&1\\0&0\end{pmatrix}$ and observe that the series
+        terminates after two terms. What is the general case of a nilpotent
+        matrix?
+
+  \item For $H(t) = H_0 + t H_1$ compute $\Omega_1(T)$ and $\Omega_2(T)$
+        explicitly. Show $\Omega_2$ has the symmetry of a commutator and give
+        its $T$ scaling.
+
+  \item \textbf{Code test.} For a random Hermitian $H$:
+        (a) compute $\psi(t)=e^{-iHt}\psi(0)$ by eigendecomposition and check
+        $\|\psi(t)\| = \|\psi(0)\|$ to $10^{-12}$;
+        (b) check $(e^{-iHt})^\dagger e^{-iHt}=I$;
+        (c) compare the second-order Magnus propagator with the exact solution
+        of the rotating-field example: for a single step the error is
+        $O(T^3)$ (halving $T$ divides it by 8), and for a fixed total time
+        with $n$ equal steps the global error is $O(h^2)$ (doubling $n$
+        divides it by 4).
+\end{enumerate}
+
+\section{Where this sits in NSFS}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Item & Stage & Where it is used \\
+\midrule
+Eigen-decomposition exponential & 7 & static TDSE, reuses Math 01 \\
+Unitarity & 7 & norm conservation check \\
+Magnus 2nd order & 7 & prototype time-dependent solver \\
+Magnus 4th order (2 Gauss points) & 7 & production integrator \\
+Pad\'e scaling/squaring & 7 & general matrix case \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}

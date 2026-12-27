@@ -1,0 +1,280 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\title{\textbf{Cholesky Decomposition}}
+\author{NSFS --- Math 02}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+The B-spline generalized eigenproblem is $Hc = ESc$.
+Because the overlap matrix $S$ is symmetric positive definite, it has a
+Cholesky factor $S = LL^{\mathsf T}$, and the generalized problem becomes the
+ordinary symmetric problem $H' c' = E c'$ with
+$H' = L^{-1} H L^{-\mathsf T}$. This note derives the factorization, proves
+uniqueness, explains the substitution step, and finally shows what goes wrong
+when the basis is nearly linearly dependent.
+\end{abstract}
+
+\tableofcontents
+
+\section{Symmetric positive definite matrices}
+
+\begin{definition}
+A real matrix $S \in \R^{n\times n}$ is \emph{symmetric positive definite}
+(SPD) if $S = S^{\mathsf T}$ and
+\[
+  x^{\mathsf T} S x > 0 \qquad \text{for all } x \ne 0.
+\]
+It is positive \emph{semi}definite if $\ge 0$ is allowed.
+\end{definition}
+
+\begin{lemma}[The overlap matrix is SPD]
+For linearly independent real basis functions $\phi_1,\dots,\phi_n$,
+\[
+  S_{ij} = \int \phi_i(x) \phi_j(x)\,dx
+\]
+is symmetric positive definite.
+\end{lemma}
+
+\begin{proof}
+Symmetry is immediate. For $x \ne 0$,
+\[
+  x^{\mathsf T} S x
+  = \sum_{i,j} x_i x_j \int \phi_i \phi_j
+  = \int \left(\sum_i x_i \phi_i\right)^2 dx \ge 0 .
+\]
+The integral vanishes iff $\sum_i x_i \phi_i = 0$ almost everywhere, which by
+linear independence forces $x = 0$.
+\end{proof}
+
+\begin{remark}
+If the basis is linearly dependent, $S$ is only semidefinite, and Cholesky will
+fail at some pivot. That failure is a useful diagnostic, not merely a
+numerical accident.
+\end{remark}
+
+A useful characterization: $S$ is SPD iff all its leading principal minors are
+positive (Sylvester's criterion). For the $2\times2$ example,
+$S = \begin{pmatrix}s_{11}&s_{12}\\s_{12}&s_{22}\end{pmatrix}$ is SPD iff
+$s_{11}>0$ and $\det S = s_{11}s_{22}-s_{12}^2>0$.
+
+\section{The Cholesky factorization}
+
+\begin{theorem}[Cholesky]
+Every SPD matrix $S$ has a unique lower-triangular matrix $L$ with positive
+diagonal entries such that
+\[
+  S = L L^{\mathsf T}.
+\]
+\end{theorem}
+
+\begin{proof}[Existence and algorithm]
+Write the first row and column:
+$S = \begin{pmatrix}s_{11} & s_1^{\mathsf T}\\ s_1 & S_{22}\end{pmatrix}$.
+Positivity gives $s_{11} = e_1^{\mathsf T}S e_1 > 0$, so set
+$\ell_{11} = \sqrt{s_{11}}$, $\ell_{1j} = s_{1j}/\ell_{11}$.
+The Schur complement $S_{22} - S_{22}^{\mathsf T}S_{11}^{-1}S_{12}$ (which is
+$S_{22}-s_1s_1^{\mathsf T}/s_{11}$) is SPD: for $x\ne0$ put
+$y = (-s_1^{\mathsf T}x/s_{11},\, x)^{\mathsf T}$; then
+$y^{\mathsf T}Sy = x^{\mathsf T}(S_{22} - s_1s_1^{\mathsf T}/s_{11})x > 0$
+because $S$ is SPD. It has dimension $n-1$; recurse. In indices,
+\[
+  L_{ii} = \sqrt{S_{ii} - \sum_{k<i} L_{ik}^2}, \qquad
+  L_{ij} = \frac{1}{L_{jj}}
+  \left(S_{ij} - \sum_{k<j} L_{ik} L_{jk}\right), \quad j<i .
+\]
+\end{proof}
+
+\begin{proof}[Uniqueness]
+If $S = L L^{\mathsf T} = M M^{\mathsf T}$ with positive diagonals, compare the
+$(1,1)$ entries: $L_{11}^2 = M_{11}^2$, so $L_{11} = M_{11}$. Then
+$L_{1j} = S_{1j}/L_{11} = M_{1j}$ for $j>1$. Remove the first row and column
+and repeat: the same argument gives the whole of $L$.
+\end{proof}
+
+\begin{remark}
+Cost is $\frac13 n^3$ flops, half the cost of an LU factorization, and no
+pivoting is needed. For the banded $S$ of a B-spline basis the cost drops to
+$O(n p^2)$.
+\end{remark}
+
+\section{Forward and back substitution}
+
+Once $S = LL^{\mathsf T}$, a linear system $S x = b$ is solved in two triangular
+solves:
+\begin{align*}
+  L y &= b && \text{(forward substitution)},\\
+  L^{\mathsf T} x &= y && \text{(back substitution)}.
+\end{align*}
+Each costs $O(n^2)$ (or $O(np)$ when banded).
+
+\begin{example}[Solving $Sx = (1,1)^{\mathsf T}$]
+For $S = \begin{pmatrix}4&2\\2&3\end{pmatrix}$ one finds
+$L = \begin{pmatrix}2&0\\1&\sqrt2\end{pmatrix}$.
+Forward:
+\[
+  y_1 = \frac{1}{2}, \qquad
+  y_2 = \frac{1 - (1/2)\cdot 1}{\sqrt2} = \frac{1}{2\sqrt2}.
+\]
+Back:
+\[
+  x_2 = \frac{y_2}{\sqrt2} = \frac14, \qquad
+  x_1 = \frac{y_1 - x_2}{2} = \frac18 .
+\]
+Check: $S(1/8,1/4)^{\mathsf T} = (4/8 + 2/4,\ 2/8 + 3/4)^{\mathsf T} = (1,1)^{\mathsf T}$.
+\end{example}
+
+\section{Reduction of $Hc = ESc$}
+
+\begin{theorem}[Cholesky reduction]
+Let $S = LL^{\mathsf T}$. Then the generalized symmetric eigenproblem
+\[
+  H c = E S c
+\]
+is equivalent to the standard symmetric eigenproblem
+\[
+  H' c' = E c', \qquad H' = L^{-1} H L^{-\mathsf T},
+\]
+and the eigenvectors are recovered by $c = L^{-\mathsf T} c'$.
+\end{theorem}
+
+\begin{proof}
+Replace $c$ by $L^{-\mathsf T}c'$:
+\[
+  H L^{-\mathsf T} c' = E S L^{-\mathsf T} c' = E L c'
+  \quad\Longrightarrow\quad
+  L^{-1} H L^{-\mathsf T} c' = E c' .
+\]
+The matrix $H'$ is symmetric because $H$ and $L$ are.
+\end{proof}
+
+This is the step referred to in \texttt{Math/01}. The Cholesky factor is used
+twice, once to the left and once to the right; $S$ itself is never inverted.
+
+\begin{example}[Worked reduction]
+Take
+\[
+  S = \begin{pmatrix}4&2\\2&3\end{pmatrix}, \qquad
+  H = \begin{pmatrix}6&3\\3&5\end{pmatrix}.
+\]
+Cholesky: $\ell_{11} = 2$, $\ell_{21} = 2/2 = 1$,
+$\ell_{22} = \sqrt{3-1} = \sqrt2$, so
+$L = \begin{pmatrix}2&0\\1&\sqrt2\end{pmatrix}$.
+Then
+\[
+  L^{-1} = \begin{pmatrix}1/2 & 0\\ -1/(2\sqrt2) & 1/\sqrt2\end{pmatrix}.
+\]
+Multiply:
+\[
+  L^{-1} H = \begin{pmatrix}3 & 3/2\\ 0 & 7/(2\sqrt2)\end{pmatrix},
+\]
+\[
+  H' = L^{-1} H L^{-\mathsf T}
+     = \begin{pmatrix}3/2 & 0\\ 0 & 7/4\end{pmatrix}.
+\]
+The eigenvalues are $3/2$ and $7/4$. Eigenvectors of $H'$ are $e_1$ and $e_2$;
+back in the original basis:
+\[
+  c^{(1)} = L^{-\mathsf T}e_1 = \begin{pmatrix}1/2\\ 0\end{pmatrix},\qquad
+  c^{(2)} = L^{-\mathsf T}e_2 = \begin{pmatrix}-1/(2\sqrt2)\\ 1/\sqrt2\end{pmatrix}.
+\]
+Check: $H c^{(1)} = (3, 3/2)^{\mathsf T} = (3/2)\,S c^{(1)}$ and
+$H c^{(2)} = (0, 7/(2\sqrt2))^{\mathsf T} = (7/4)\,S c^{(2)}$. Both are already
+$S$-normalized: $c^{(1)\mathsf T} S c^{(1)} = 1$ and
+$c^{(2)\mathsf T} S c^{(2)} = 1$.
+\end{example}
+
+\section{Conditioning}
+
+The symmetric condition number is
+\[
+  \kappa(S) = \frac{\lambda_{\max}(S)}{\lambda_{\min}(S)} .
+\]
+Cholesky itself is backward stable, but a large $\kappa(S)$ still limits the
+accuracy of anything computed from it: roughly $\log_{10}\kappa(S)$ digits are
+lost in the factorization and in the transformation $H'$.
+
+This matters for B-splines when:
+\begin{itemize}
+  \item knots are clustered so tightly that two splines are almost the same
+        function;
+  \item the basis includes both a very fine and a very coarse scale without
+        enough intermediate knots;
+  \item one basis function has been duplicated (a bug, but a common one).
+\end{itemize}
+In that case $\lambda_{\min}(S) \to 0$, $\kappa(S) \to \infty$, and eventually
+the computed $S$ is no longer positive definite and the algorithm hits
+$S_{ii} - \sum_{k<i} L_{ik}^2 \le 0$.
+
+Practical remedies: keep the knot spacing ratio modest (the exponential mesh of
+\texttt{Math/03} with $\alpha \lesssim 8$ is a compromise), drop splines whose
+support sits outside the physical region, and monitor $\kappa(S)$ as part of
+every convergence table. For seriously ill-conditioned problems use a pivoted
+$LDL^{\mathsf T}$ factorization instead of unpivoted Cholesky.
+
+\section{Exercises}
+
+\begin{enumerate}[label=\textbf{Exercise \arabic*.}, leftmargin=*]
+  \item Compute the Cholesky factor of
+        $S = \begin{pmatrix}9&3\\3&2\end{pmatrix}$ by hand and verify
+        $LL^{\mathsf T} = S$.
+
+  \item Prove that if $S$ is SPD then every diagonal entry of $S$ is positive
+        and every leading principal submatrix is SPD. Conclude that Cholesky
+        cannot fail on an SPD matrix.
+
+  \item Show that Cholesky is unique by comparing the first columns of
+        $LL^{\mathsf T}$ and $MM^{\mathsf T}$, then argue by induction.
+
+  \item Consider $S_\varepsilon = \begin{pmatrix}1&1-\varepsilon\\1-\varepsilon&1\end{pmatrix}$
+        with $0<\varepsilon\ll1$. Compute its eigenvalues, $\kappa(S_\varepsilon)$,
+        and its Cholesky factor. How does the smallest pivot behave as
+        $\varepsilon\to0$? What does this say about basis functions that are
+        nearly identical?
+
+  \item \textbf{Code test.} Implement \texttt{cholesky(s) -> Result<L, ...>}
+        and \texttt{reduced\_eig(h, s)}. Tests:
+        (a) $\|LL^{\mathsf T} - S\|_\infty < 10^{-12}$ for random SPD $S$;
+        (b) the generalized eigenvalues of the worked example are $3/2$ and
+        $7/4$ to $10^{-12}$;
+        (c) $c = L^{-\mathsf T}c'$ satisfies $Hc = ESc$;
+        (d) for $S_\varepsilon$ with $\varepsilon = 10^{-8}$ the function returns
+        an error rather than a finite wrong answer, or a flag warns that
+        $\kappa(S) > 10^{10}$.
+\end{enumerate}
+
+\section{Where this sits in NSFS}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Item & Stage & Where it is used \\
+\midrule
+Cholesky factorization & 4 & turning $Hc = ESc$ into a normal problem \\
+Forward/back substitution & 4 & applying $L^{-1}$ and $L^{-\mathsf T}$ \\
+Recovery $c = L^{-\mathsf T}c'$ & 4 & eigenvectors in the B-spline basis \\
+Conditioning monitor & 4 & diagnostics of the knot vector \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}

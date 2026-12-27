@@ -1,3 +1,3 @@
-# Eigenvalue problems, then generalized eigenproblems (Hc = ESc)
+# Eigenvalue problems and the generalized eigenproblem
 
-Not started yet.
+Note: [`01-eigenvalue-problems.tex`](01-eigenvalue-problems.tex) — compiled: [`01-eigenvalue-problems.pdf`](01-eigenvalue-problems.pdf)

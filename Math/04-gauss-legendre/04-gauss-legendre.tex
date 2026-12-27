@@ -1,0 +1,280 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\title{\textbf{Gauss--Legendre Quadrature}}
+\author{NSFS --- Math 04}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Every matrix element in the atomic solver is an integral: overlap, kinetic
+energy, and the nuclear potential. This note explains why the trapezoid rule is
+not good enough, builds Gauss--Legendre from orthogonal polynomials, and gives
+the algorithm (Newton or Golub--Welsch) that produces nodes and weights.
+\end{abstract}
+
+\tableofcontents
+
+\section{Why simple rules fail}
+
+For a smooth $f$ on $[a,b]$ with $n$ equal subintervals of width $h=(b-a)/n$:
+\begin{align*}
+  \text{trapezoid:}\quad & \int_a^b f - T_n = -\frac{b-a}{12}h^2 f''(\xi), \\
+  \text{Simpson:}\quad   & \int_a^b f - S_n = -\frac{b-a}{180}h^4 f^{(4)}(\eta).
+\end{align*}
+Both use $O(n)$ or $O(n/2)$ \emph{fixed} nodes and both pay for the boundary
+behaviour of the integrand. A polynomial rule which places its nodes optimally
+inside the interval does better.
+
+\begin{definition}[Degree of exactness]
+A quadrature rule $\sum_{i=1}^n w_i f(x_i)$ has degree of exactness $m$ if it is
+exact for every polynomial of degree $\le m$ and not for some polynomial of
+degree $m+1$.
+\end{definition}
+
+An interpolatory rule with $n$ nodes integrates the interpolating polynomial
+through those nodes exactly, so it has degree of exactness at least $n-1$.
+Gauss--Legendre reaches $2n-1$: twice as many degrees of freedom as
+interpolation alone gives.
+
+\section{Interpolatory quadrature}
+
+Choose nodes $x_1,\dots,x_n \in [a,b]$, form the Lagrange basis
+$\ell_i(x) = \prod_{j\ne i} (x-x_j)/(x_i-x_j)$, and set
+\[
+  \int_a^b f(x)\,dx \approx \sum_{i=1}^n w_i f(x_i), \qquad
+  w_i = \int_a^b \ell_i(x)\,dx .
+\]
+For any $f$ equal to a polynomial of degree $\le n-1$, $f = \sum_i f(x_i)\ell_i$
+and the rule is exact. The freedom that Gauss uses is \emph{which} $n$ nodes to
+choose.
+
+\section{Legendre polynomials}
+
+On $[-1,1]$ the Legendre polynomials are the orthogonal polynomials of the
+weight $1$:
+\[
+  \int_{-1}^{1} P_m(x) P_n(x)\,dx = \frac{2}{2n+1}\,\delta_{mn},
+  \qquad
+\begin{aligned}
+  P_0 &= 1,\\
+  P_1 &= x,\\
+  (n+1)P_{n+1} &= (2n+1)xP_n - nP_{n-1}.
+\end{aligned}
+\]
+First few:
+\[
+  P_2 = \tfrac12(3x^2-1),\qquad
+  P_3 = \tfrac12(5x^3-3x),\qquad
+  P_4 = \tfrac18(35x^4-30x^2+3).
+\]
+All roots of $P_n$ are real, simple, and lie in $(-1,1)$; the roots are
+symmetric about $0$.
+
+\begin{theorem}[Gauss--Legendre]
+Let $x_1,\dots,x_n$ be the roots of $P_n$ and
+\[
+  w_i = \frac{2}{(1-x_i^2)\left[P_n'(x_i)\right]^2}.
+\]
+Then the rule $\sum_i w_i f(x_i)$ has degree of exactness $2n-1$.
+\end{theorem}
+
+\begin{proof}
+Interpolatory quadrature at the roots of $P_n$ is exact for all polynomials of
+degree $\le n-1$. Let $q$ be of degree $\le 2n-1$ and divide:
+\[
+  q(x) = P_n(x)\,s(x) + r(x), \qquad \deg s \le n-1,\ \deg r \le n-1.
+\]
+Since $\int_{-1}^1 P_n s = 0$ by orthogonality,
+$\int_{-1}^1 q = \int_{-1}^1 r$. At the nodes $x_i$, $P_n(x_i)=0$, so
+$q(x_i) = r(x_i)$. The quadrature is exact for $r$, hence
+\[
+  \sum_i w_i q(x_i) = \sum_i w_i r(x_i) = \int_{-1}^1 r = \int_{-1}^1 q.
+  \qedhere
+\]
+\end{proof}
+
+\begin{remark}
+The formula for $w_i$ follows from integrating $\ell_i$ and evaluating it at the
+roots of $P_n$; the denominator vanishes nowhere because the roots are simple.
+For $n$ points the rule is exact up to degree $2n-1$: $n=2$ gives degree $3$,
+$n=3$ gives degree $5$, and so on.
+\end{remark}
+
+\section{Nodes and weights, and the mapping to $[a,b]$}
+
+The nodes and weights live on $[-1,1]$. On a general interval the affine map is
+\[
+  x = \frac{a+b}{2} + \frac{b-a}{2}\,\xi, \qquad
+  \int_a^b f(x)\,dx \approx \frac{b-a}{2}
+  \sum_{i=1}^n w_i f\!\left(\frac{a+b}{2} + \frac{b-a}{2}\xi_i\right).
+\]
+The weights scale with the Jacobian $(b-a)/2$; the nodes do not need to be
+recomputed for each interval if the rule is applied per subinterval of a fixed
+size, which is exactly what B-spline matrix element assembly does.
+
+\begin{center}
+\begin{tabular}{ccl}
+\toprule
+$n$ & nodes & weights \\
+\midrule
+1 & $0$ & $2$ \\
+2 & $\pm 1/\sqrt{3}$ & $1,\ 1$ \\
+3 & $0,\ \pm\sqrt{3/5}$ & $8/9,\ 5/9,\ 5/9$ \\
+4 & $\pm\sqrt{\tfrac{3}{7}\mp\tfrac{2}{7}\sqrt{\tfrac65}}$ &
+   $\frac{18\pm\sqrt{30}}{36}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{example}[Exactness check with $n=2$ and $n=3$]
+\emph{Degree $2$:} $\int_{-1}^1 x^2 dx = 2/3$. With $n=2$,
+\[
+  \sum_i w_i x_i^2 = 1\cdot\frac13 + 1\cdot\frac13 = \frac23 ,
+\]
+exact. \emph{Degree $4$:} $\int_{-1}^1 x^4 dx = 2/5$, but for $n=2$ the rule
+gives $2\cdot\frac19 = \frac29$ (degree $4 > 2n-1 = 3$). For $n=3$:
+\[
+  \sum_i w_i x_i^4
+  = \frac{5}{9}\left(\frac{3}{5}\right)^{2}
+    + \frac{8}{9}\cdot 0
+    + \frac{5}{9}\left(\frac{3}{5}\right)^{2}
+  = \frac{2}{5},
+\]
+exact.
+
+\emph{On $[0,1]$:} with $n=2$ mapped, $\int_0^1 x^2 dx = 1/3$,
+\[
+  \tfrac12\left[
+    \left(\tfrac12-\tfrac1{2\sqrt3}\right)^2
+    + \left(\tfrac12+\tfrac1{2\sqrt3}\right)^2
+  \right] = \tfrac12\left[\tfrac23\right] = \tfrac13 .
+\]
+\end{example}
+
+\section{Why this is the right quadrature for B-splines}
+
+On each knot interval $[t_j, t_{j+1})$ every B-spline of degree $p$ is a
+polynomial of degree $\le p$. The matrix elements are
+\[
+  S_{ij} = \int B_i(x) B_j(x)\,dx, \qquad
+  H_{ij} = \int B_i(x)\left[-\tfrac12 B_j''(x) + V(x) B_j(x)\right] dx .
+\]
+The overlap integrand has degree $\le 2p$; the kinetic integrand has degree
+$\le 2p-2$. With $n=p+1$ Gauss points per knot interval the rule is exact for
+degree up to $2n-1 = 2p+1$, so both are exact (up to floating-point rounding).
+No approximation is introduced in the quadrature; only the basis restricts the
+solution.
+
+The potential term $V(x)$ breaks polynomial exactness. For the Coulomb case
+$V(r) = -Z/r$, evaluate those elements analytically where possible, or use
+enough points per interval and check convergence with $n$; never assume the
+rule is exact just because the basis is polynomial.
+
+\section{Computing nodes and weights}
+
+\subsection{Newton iteration}
+
+Newton's method on $P_n$ needs $P_n$ and $P_n'$ at each iterate. For the
+Legendre family,
+\[
+  P_n'(x) = \frac{n\left(P_{n-1}(x) - x P_n(x)\right)}{1 - x^2},
+\]
+so running the three-term recurrence gives both values for free. A good
+starting guess for the largest root is
+\[
+  x_i^{(0)} = \cos\frac{\pi(i-\tfrac14)}{n+\tfrac12}, \qquad i=1,\dots,n,
+\]
+and then $x_i \leftarrow x_i - P_n(x_i)/P_n'(x_i)$ until $|P_n(x_i)|<
+\varepsilon$. One Newton step from the guess is often enough to get a root
+accurate to $10^{-15}$ for the small $n$ used here.
+
+\subsection{Golub--Welsch}
+
+Let $J_n$ be the symmetric tridiagonal matrix with
+\[
+  J_{ii} = 0, \qquad
+  J_{i,i+1} = J_{i+1,i} = \frac{i}{\sqrt{4i^2-1}}, \quad i=1,\dots,n-1.
+\]
+The eigenvalues of $J_n$ are the Gauss nodes $x_i$, and if $u_i$ is the
+normalised eigenvector for $x_i$, then
+\[
+  w_i = 2\,(u_i)_1^2 .
+\]
+This is an eigenvalue problem of the size that the rest of NSFS already solves,
+and it produces nodes and weights to machine precision without a Newton loop.
+
+\begin{example}[Newton on $P_3$]
+Start from $x_0 = \cos\frac{3\pi}{14} \approx 0.7818$. Then
+$P_3(x_0) \approx 0.02205$ and $P_3'(x_0) \approx 3.0848$, so
+\[
+  x_1 = x_0 - \frac{0.02205}{3.0848} \approx 0.77465,
+\]
+against $\sqrt{3/5} = 0.774597\dots$. One iteration gives five correct digits.
+\end{example}
+
+\section{Exercises}
+
+\begin{enumerate}[label=\textbf{Exercise \arabic*.}, leftmargin=*]
+  \item Use the three-term recurrence to compute $P_3$ and $P_4$, and check
+        $\int_{-1}^1 P_2 P_2\,dx = 2/5$ and $\int_{-1}^1 P_1 P_3\,dx = 0$.
+
+  \item Derive the weights $w_1 = w_2 = 1$ for $n=2$ directly from
+        $w_i = \int_{-1}^1 \ell_i(x)\,dx$, where $\ell_i$ are the Lagrange
+        polynomials for the nodes $\pm 1/\sqrt3$.
+
+  \item Prove that an $n$-point quadrature rule exact for degree $2n-1$ must
+        have the $x_i$ as roots of $P_n$. (Use the polynomial
+        $\prod_i (x-x_i)$ and orthogonality.)
+
+  \item Map the $n=2$ rule to $[0,1]$, use it to estimate $\int_0^1 x^3\,dx$,
+        and compare with the exact value $1/4$. Is degree $3$ the limit for
+        $n=2$? What degree is the first one to fail?
+
+  \item \textbf{Code test.} Implement \texttt{gauss\_legendre(n)} returning
+        nodes and weights. Test it by checking
+        \[
+          \sum_{i=1}^n w_i x_i^k = \begin{cases}
+            \dfrac{2}{k+1}, & k \text{ even},\\[4pt]
+            0, & k \text{ odd},
+          \end{cases}
+          \qquad k = 0,\dots,2n-1,
+        \]
+        to within $10^{-12}$. Then use $n = p+1$ points per knot interval to
+        verify numerically that $\sum_i \int B_i(x)\,dx = 1$ for any clamped
+        B-spline basis.
+\end{enumerate}
+
+\section{Where this sits in NSFS}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Item & Stage & Where it is used \\
+\midrule
+Legendre recurrence & 2 & node and weight construction \\
+Gauss--Legendre nodes & 3 & B-spline matrix elements \\
+Affine mapping & 3 & per knot interval assembly \\
+Golub--Welsch & 3 & reuses the eigenvalue solver from Math 01 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}

@@ -1,0 +1,390 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\ip}[2]{\langle #1, #2\rangle}
+
+\title{\textbf{Eigenvalue Problems\\and the Generalized Eigenproblem}}
+\author{NSFS --- Math 01}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Stage~1 of NSFS is a one-dimensional Schr\"odinger solver. Every energy level it
+prints is an eigenvalue of a matrix. This note builds that statement from the
+characteristic polynomial up to the generalized problem $Hc = ESc$ that appears
+the moment the basis is not orthonormal.
+\end{abstract}
+
+\tableofcontents
+
+\section{The eigenvalue problem}
+
+\begin{definition}[Eigenvalue, eigenvector]
+Let $A \in \C^{n\times n}$. A nonzero vector $v \in \C^n$ is an \emph{eigenvector}
+with \emph{eigenvalue} $\lambda \in \C$ if
+\[
+  A v = \lambda v .
+\]
+The number $\lambda$ is an eigenvalue iff $\det(A - \lambda I) = 0$; the polynomial
+$p_A(\lambda) = \det(A - \lambda I)$ is the \emph{characteristic polynomial}.
+\end{definition}
+
+Over $\C$ every eigenvalue problem has $n$ eigenvalues counted with multiplicity
+(fundamental theorem of algebra). Over $\R$ that is false: the rotation
+$\begin{pmatrix}0&-1\\1&0\end{pmatrix}$ has eigenvalues $\pm i$.
+
+\begin{example}[$2\times2$ by hand]
+For $A = \begin{pmatrix}2&1\\1&2\end{pmatrix}$,
+$p_A(\lambda) = (2-\lambda)^2 - 1 = \lambda^2 - 4\lambda + 3 = (\lambda-3)(\lambda-1)$.
+The eigenvalues are $3$ and $1$. The eigenvectors solve
+$(A-\lambda I)v = 0$:
+\[
+  \lambda=3:\ v=\begin{pmatrix}1\\1\end{pmatrix},\qquad
+  \lambda=1:\ v=\begin{pmatrix}1\\-1\end{pmatrix}.
+\]
+\end{example}
+
+\section{Symmetric and Hermitian matrices}
+
+The matrices that appear in quantum mechanics are Hermitian: $H = H^\dagger$,
+where $H^\dagger = \overline{H}^{\mathsf T}$.
+
+\begin{theorem}[Real eigenvalues, orthogonal eigenvectors]
+Let $A = A^\dagger$. Then every eigenvalue is real, and eigenvectors belonging to
+distinct eigenvalues are orthogonal.
+\end{theorem}
+
+\begin{proof}
+If $Av = \lambda v$ with $\|v\| = 1$, then
+$\lambda = \ip{v}{Av}$. Taking the conjugate transpose,
+\[
+  \overline{\lambda} = \ip{v}{Av} = \ip{v}{Av}^\dagger
+  = \ip{Av}{v} = \ip{\lambda v}{v} = \lambda ,
+\]
+so $\lambda \in \R$.
+
+For two eigenpairs $(\lambda, v)$, $(\mu, w)$,
+\[
+  \lambda \ip{v}{w} = \ip{Av}{w} = \ip{v}{Aw} = \mu \ip{v}{w},
+\]
+hence $(\lambda - \mu)\ip{v}{w} = 0$. If $\lambda \ne \mu$ then $\ip{v}{w} = 0$.
+\end{proof}
+
+\begin{theorem}[Spectral theorem]
+Every Hermitian $A$ has an orthonormal eigenbasis:
+\[
+  A = Q \Lambda Q^\dagger,\qquad
+  Q^\dagger Q = I,\qquad
+  \Lambda = \operatorname{diag}(\lambda_1,\dots,\lambda_n).
+\]
+Equivalently, $A$ is unitarily diagonalizable with real diagonal entries.
+\end{theorem}
+
+\begin{proof}[Sketch]
+Induct on $n$. Choose a unit eigenvector $v$ of $A$ (it exists over $\C$ because
+$p_A$ has a root, and it is real by the previous theorem). Let
+$v^\perp$ be the orthogonal complement; for $x \perp v$,
+\[
+  \ip{v}{Ax} = \ip{Av}{x} = \lambda \ip{v}{x} = 0,
+\]
+so $v^\perp$ is invariant under $A$. Restrict $A$ to $v^\perp$, which is
+Hermitian of dimension $n-1$, and apply the induction hypothesis. The
+eigenvectors form an orthonormal basis.
+\end{proof}
+
+\begin{remark}
+The eigenvalues \emph{are} the diagonal entries of $\Lambda$; no information is
+lost by asking for them instead of solving the differential equation directly.
+This is the sense in which a Schr\"odinger problem ``is'' a matrix problem.
+\end{remark}
+
+\section{A Hamiltonian is a matrix once a basis is chosen}
+
+Let $\{\phi_i\}_{i=1}^n$ be a basis of a function space and write
+\[
+  \psi = \sum_{j} c_j \phi_j .
+\]
+Acting with $\hat H$ and taking inner products with $\phi_i$,
+\[
+  \sum_j \ip{\phi_i}{\hat H \phi_j} c_j = E \sum_j \ip{\phi_i}{\phi_j} c_j .
+\]
+Define the \emph{Hamiltonian matrix} and \emph{overlap matrix}
+\[
+  H_{ij} = \ip{\phi_i}{\hat H \phi_j}, \qquad
+  S_{ij} = \ip{\phi_i}{\phi_j}.
+\]
+Then the differential equation becomes the matrix problem
+\begin{equation}\label{eq:gep}
+  H c = E S c .
+\end{equation}
+If the basis is orthonormal, $S = I$ and \eqref{eq:gep} is an ordinary
+eigenvalue problem.
+
+\begin{example}[The $2\times2$ generalized problem]
+Take $H = \begin{pmatrix}3&1\\1&3\end{pmatrix}$ and
+$S = \begin{pmatrix}2&1\\1&2\end{pmatrix}$ (a non-orthonormal basis).
+Expand
+\[
+  \det(H - E S) = (3-2E)^2 - (1-E)^2 = 0,
+\]
+so $3 - 2E = \pm(1-E)$. The $+$ branch gives $E = 2$, the $-$ branch gives
+$3-2E = -1+E$, i.e.\ $E = 4/3$. Eigenvectors:
+\[
+  E = 2:\quad (H-2S)c = 0 \implies c = \begin{pmatrix}1\\-1\end{pmatrix},
+\]
+\[
+  E = 4/3:\quad \left(H-\tfrac{4}{3}S\right)c = 0
+  \implies c = \begin{pmatrix}1\\1\end{pmatrix}.
+\]
+These are $S$-orthogonal, not Euclidean-orthogonal:
+$c_1^{\mathsf T} S c_2 = \begin{pmatrix}1&-1\end{pmatrix}
+\begin{pmatrix}3\\3\end{pmatrix} = 0$.
+\end{example}
+
+\section{Finite differences: the simplest Hamiltonian matrix}
+
+For the one-dimensional problem
+\[
+  \hat H = -\tfrac12 \frac{d^2}{dx^2} + V(x), \qquad x \in [0,L],
+  \qquad \psi(0) = \psi(L) = 0,
+\]
+put $x_i = i h$ with $h = L/(N+1)$, $i = 1,\dots,N$. The central second
+difference gives
+\[
+  (H\psi)_i \approx -\frac{\psi_{i-1} - 2\psi_i + \psi_{i+1}}{2h^2}
+  + V(x_i)\psi_i .
+\]
+With $u_i = \psi(x_i)$, the matrix $H \in \R^{N\times N}$ is tridiagonal:
+\[
+  H_{ii} = \frac{1}{h^2} + V_i, \qquad
+  H_{i,i\pm1} = -\frac{1}{2h^2}.
+\]
+
+For the infinite square well, $L=1$, $V=0$, the exact levels are
+$E_n = n^2\pi^2/2$.
+
+\begin{example}[$N=3$ gives the first three levels]
+$h = 1/4$, $1/h^2 = 16$, so
+\[
+  H = \begin{pmatrix}
+    16 & -8 & 0 \\
+    -8 & 16 & -8 \\
+    0 & -8 & 16
+  \end{pmatrix}.
+\]
+A tridiagonal matrix with diagonal $a$ and off-diagonal $b$ has eigenvalues
+$a + 2b\cos\!\left(\frac{j\pi}{N+1}\right)$, $j=1,\dots,N$. Here $a=16$,
+$b=-8$ and
+\[
+  E_j = 16 - 16\cos\frac{j\pi}{4}.
+\]
+\begin{center}
+\begin{tabular}{ccccc}
+\toprule
+$n$ & exact $n^2\pi^2/2$ & discrete $E_n$ & relative error \\
+\midrule
+1 & 4.934802 & 4.686292 & $-5.03\%$ \\
+2 & 19.739209 & 16.000000 & $-18.94\%$ \\
+3 & 44.413220 & 27.313708 & $-38.50\%$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{example}
+
+The dispersion relation of the difference operator is exact for plane waves
+$\psi \propto e^{ikx}$:
+\[
+  E_h(k) = \frac{2}{h^2}\sin^2\frac{kh}{2}
+         = \frac{k^2}{2}\left(1 - \frac{k^2h^2}{12} + O(h^4)\right).
+\]
+This is why the discrete energies are too low and why their error scales as
+$h^2$: doubling $N$ divides the error by about four.
+
+\begin{remark}
+The finite-difference matrix is \emph{not} a Galerkin/Ritz approximation of the
+exact Hamiltonian, so the variational bound below does not apply to it. The
+discrete levels may (and above, do) lie below the exact ones.
+\end{remark}
+
+\section{The overlap matrix and $Hc = ESc$}
+
+If the basis functions are not orthonormal, the matrix $S$ of \eqref{eq:gep}
+is not the identity. In a real basis $S$ is symmetric; for linearly independent
+functions
+\[
+  x^{\mathsf T} S x = \left\|\sum_i x_i \phi_i\right\|^2 > 0
+\]
+for every $x \ne 0$, so $S$ is \emph{symmetric positive definite}.
+
+\begin{theorem}[Reduction to a standard problem]
+If $S$ is positive definite, the generalized problem $Hc = ESc$ has the same
+eigenvalues as the symmetric matrix
+\[
+  H' = L^{-1} H L^{-\mathsf T},
+  \qquad S = LL^{\mathsf T},
+\]
+and the eigenvectors are recovered by $c = L^{-\mathsf T} c'$.
+\end{theorem}
+
+\begin{proof}
+Substitute $c = L^{-\mathsf T} c'$ into $Hc = ESc$ and multiply on the left by
+$L^{-1}$:
+\[
+  L^{-1} H L^{-\mathsf T} c' = E L^{-1} S L^{-\mathsf T} c' = E c'.
+\]
+Since $L^{-1} S L^{-\mathsf T} = I$, this is a standard symmetric eigenproblem.
+\end{proof}
+
+The Cholesky factor $L$ exists for every positive definite $S$; the construction
+and the numerical warnings are in \texttt{Math/02-cholesky}. Notice that the
+circumflex star that kills the $S$ is the whole trick: $S$ is never inverted.
+
+\section{The variational principle}
+
+\begin{theorem}[Rayleigh--Ritz]
+Let $\hat H$ have orthonormal eigenfunctions $\varphi_n$ with eigenvalues
+$E_0 \le E_1 \le \dots$. Then for any nonzero $\psi$ in the domain of $\hat H$,
+\[
+  \frac{\ip{\psi}{\hat H \psi}}{\ip{\psi}{\psi}} \ge E_0,
+\]
+with equality iff $\psi$ is a ground-state eigenfunction.
+\end{theorem}
+
+\begin{proof}
+Expand $\psi = \sum_n a_n \varphi_n$. Then
+\[
+  \ip{\psi}{\hat H \psi} = \sum_n |a_n|^2 E_n
+  \ge E_0 \sum_n |a_n|^2 = E_0 \ip{\psi}{\psi} .
+\]
+Equality forces $a_n = 0$ whenever $E_n > E_0$.
+\end{proof}
+
+\begin{corollary}[Ritz upper bound]
+Restrict $\psi$ to a finite-dimensional subspace $V$ spanned by
+$\{\phi_i\}$. Then
+\[
+  E_{\min}(V) = \min_{0 \ne c \in \R^n} \frac{c^{\mathsf T} H c}{c^{\mathsf T} S c}
+  \ge E_0 .
+\]
+So the lowest eigenvalue of the Galerkin matrix is an upper bound on the true
+ground energy, and it is the best such bound available in $V$.
+\end{corollary}
+
+This is the reason an atomic-structure basis (B-splines, Gaussians) converges
+from above: enlarging $V$ only lowers the bound toward $E_0$.
+
+\section{Convergence with basis size}
+
+The error of a Ritz value is controlled by how well the subspace $V$ can
+represent the exact eigenfunction: for a smooth eigenfunction and an
+approximation space of degree $p$ on a mesh of size $h$, the error is
+$O(h^{2p})$. For a spectral basis the error can be exponentially small in $n$
+for analytic eigenfunctions.
+
+Three practical consequences.
+
+\begin{enumerate}[label=(\arabic*)]
+  \item Always report a sequence of results at $N, 2N, 4N$ and a ratio of
+        successive differences; a single number is not a convergence check.
+  \item A basis that is too small and one that is badly conditioned can look
+        identical in the lowest eigenvalue; print the condition number of $S$ as
+        well.
+  \item With B-splines the matrices are banded and $S$ is very well conditioned
+        when the knots are not clustered to absurdity---which is why B-splines
+        are the default choice for the atomic problem.
+\end{enumerate}
+
+\section{Worked examples: summary}
+
+\begin{example}[Orthonormal $2\times2$]
+$A=\begin{pmatrix}2&1\\1&2\end{pmatrix}$: eigenvalues $3,1$; orthonormal
+eigenvectors $\frac{1}{\sqrt2}(1,1)$ and $\frac{1}{\sqrt2}(1,-1)$.
+\end{example}
+
+\begin{example}[Non-orthonormal $2\times2$]
+$H=\begin{pmatrix}3&1\\1&3\end{pmatrix}$,
+$S=\begin{pmatrix}2&1\\1&2\end{pmatrix}$: eigenvalues $2, 4/3$; eigenvectors
+$(1,-1)$ and $(1,1)$, $S$-orthogonal with $S$-norms $c^{\mathsf T}Sc = 2$ and
+$6$.
+\end{example}
+
+\begin{example}[Finite-difference well]
+$N=3$, $h=1/4$: eigenvalues $16(1-\cos(j\pi/4)) = 4.6863, 16, 27.3137$ against
+the exact $4.9348, 19.7392, 44.4132$. Second-order convergence in $h$.
+\end{example}
+
+\section{Exercises}
+
+\begin{enumerate}[label=\textbf{Exercise \arabic*.}, leftmargin=*]
+  \item Compute the eigenvalues of the $3\times3$ tridiagonal matrix
+        $\begin{pmatrix}2&-1&0\\-1&2&-1\\0&-1&2\end{pmatrix}$ in two ways:
+        from $\det(A-\lambda I)$, and from $a + 2b\cos(j\pi/(N+1))$ with
+        $N=3$, $a=2$, $b=-1$. Check that the levels are $2-2\cos(j\pi/4)$.
+
+  \item Prove that eigenvectors of a real symmetric matrix belonging to
+        \emph{distinct} eigenvalues are orthogonal, without quoting the
+        spectral theorem. Then give a $2\times2$ example with a repeated
+        eigenvalue where two eigenvectors of the same eigenvalue are not
+        orthogonal, and show that they can be orthogonalized.
+
+  \item Show that if $S$ is symmetric positive definite, then
+        $Hc = ESc$ has only real eigenvalues and that its eigenvectors are
+        orthogonal in the $S$-inner product. (Use the Cholesky reduction of
+        Theorem~5.1.)
+
+  \item \textbf{Variational bound, hand calculation.} For
+        $\hat H = -\tfrac12 \frac{d^2}{dx^2} + \tfrac12 x^2$ take the trial
+        function $\psi_\alpha(x) = \left(\frac{\alpha}{\pi}\right)^{1/4}
+        e^{-\alpha x^2/2}$. Show that
+        \[
+          E(\alpha) = \frac{\alpha}{4} + \frac{1}{4\alpha},
+        \]
+        minimize over $\alpha>0$, and conclude $E_0 = \tfrac12$. What does
+        this say about the variational bound?
+
+  \item \textbf{Code test.} Assemble the finite-difference matrix for the
+        infinite square well on $[0,1]$ with $N = 3, 7, 15, 31$. Compute the
+        lowest eigenvalue, and check that
+        \[
+          \lim_{N\to\infty} \frac{E_1(N) - \pi^2/2}{E_1(2N+1) - \pi^2/2} = 4 ,
+        \]
+        i.e.\ the error is $O(h^2)$. Also check that the discrete level lies
+        \emph{below} the exact one, and explain why the variational bound does
+        not prevent that.
+\end{enumerate}
+
+\section{Where this sits in NSFS}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Item & Stage & Where it is used \\
+\midrule
+Standard eigenproblem & 1 & finite-difference Schr\"odinger solver \\
+Generalized problem & 4 & B-spline basis: sparse $H$, banded $S$ \\
+Cholesky reduction & 4 & \texttt{Math/02-cholesky} \\
+Variational principle & 4 & convergence argument for the basis \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}
