@@ -1,3 +1,3 @@
-# Angular momentum, spherical harmonics
+# Angular momentum and spherical harmonics
 
-Not started yet.
+Note: [`03-angular-momentum.tex`](03-angular-momentum.tex) — compiled: [`03-angular-momentum.pdf`](03-angular-momentum.pdf)

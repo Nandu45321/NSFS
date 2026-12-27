@@ -1,0 +1,293 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\title{\textbf{Angular Momentum and Spherical Harmonics}}
+\author{NSFS --- Physics 03}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+For any central potential the angular part of the wavefunction is a spherical
+harmonic, and $\ell,m$ are good quantum numbers. This note builds $\hat L^2$ and
+$\hat L_z$ from the commutators, constructs the ladder operators, writes the
+first spherical harmonics explicitly, then adds spin, couples $\ell$ to
+$1/2$, and states the dipole selection rules needed by the driven-atom stage.
+\end{abstract}
+
+\tableofcontents
+
+\section{The angular momentum operators}
+
+In atomic units, with $\hat{\mathbf p} = -i\nabla$,
+\[
+  \hat{\mathbf L} = \hat{\mathbf r}\times\hat{\mathbf p},
+  \qquad
+  [\hat r_i,\hat p_j] = i\delta_{ij}.
+\]
+A direct computation gives
+\begin{equation}
+  [\hat L_i,\hat L_j] = i\,\epsilon_{ijk}\hat L_k,
+  \qquad
+  [\hat L^2,\hat L_i] = 0 \quad (i=x,y,z).
+  \label{eq:comm}
+\end{equation}
+Since every component commutes with $\hat L^2$, we may choose $\hat L^2$ and
+one component, conventionally $\hat L_z$, as commuting observables.
+
+\begin{definition}[Ladder operators]
+\[
+  \hat L_\pm = \hat L_x \pm i\hat L_y .
+\]
+They satisfy the commutation relations
+\[
+  [\hat L_z,\hat L_\pm] = \pm \hat L_\pm,
+  \qquad
+  [\hat L^2,\hat L_\pm] = 0 .
+\]
+\end{definition}
+
+\begin{theorem}[Spectrum]
+The eigenvalues are
+\[
+  \hat L^2|\ell,m\rangle = \ell(\ell+1)|\ell,m\rangle,
+  \qquad
+  \hat L_z|\ell,m\rangle = m|\ell,m\rangle,
+  \qquad m = -\ell,-\ell+1,\dots,\ell,
+\]
+with $\ell = 0,1,2,\dots$ for orbital angular momentum.
+\end{theorem}
+
+\begin{proof}[Sketch]
+Let $|m\rangle$ be a normalised eigenstate of $\hat L_z$ with eigenvalue $m$.
+From the commutator, $\hat L_z(\hat L_\pm|m\rangle) = (m\pm1)\hat L_\pm|m\rangle$:
+the ladder operators raise and lower $m$. The norm
+\[
+  \|\hat L_\pm|m\rangle\|^2
+  = \langle m| \hat L_\mp \hat L_\pm |m\rangle
+  = \langle m|(\hat L^2 - \hat L_z^2 \mp \hat L_z)|m\rangle
+  = \langle\ell^2+\ell \mp m^2 \mp m\rangle \ge 0
+\]
+must stay non-negative, which bounds $m$ from above and below and forces the
+spectrum to be symmetric: $m_{\max} = \ell$ and $m_{\min} = -\ell$, with $\ell$
+an integer. The same identity gives the normalisation of $\hat L_\pm|m\rangle$.
+\end{proof}
+
+\section{Spherical harmonics}
+
+The simultaneous eigenfunctions of $\hat L^2$ and $\hat L_z$ are the spherical
+harmonics. With the Condon--Shortley phase,
+\begin{equation}
+  Y_{\ell m}(\theta,\varphi)
+  = \sqrt{\frac{2\ell+1}{4\pi}\frac{(\ell-m)!}{(\ell+m)!}}\;
+  P_\ell^{m}(\cos\theta)\,e^{im\varphi},
+  \qquad
+  \int_\Omega Y_{\ell m}^* Y_{\ell' m'}\,d\Omega
+  = \delta_{\ell\ell'}\delta_{mm'},
+  \label{eq:ylm}
+\end{equation}
+where $P_\ell^m$ is the associated Legendre function. Properties:
+\begin{itemize}
+  \item \textbf{Orthonormality} on the sphere, as in \eqref{eq:ylm}.
+  \item \textbf{Parity}: $Y_{\ell m}(-\mathbf r) = (-1)^{\ell}Y_{\ell m}(\mathbf r)$
+        (even $\ell$ = even parity, odd $\ell$ = odd parity).
+  \item \textbf{Complex conjugation}: $Y_{\ell m}^* = (-1)^m Y_{\ell,-m}$.
+  \item \textbf{Nodes}: $|Y_{\ell m}|^2$ is independent of $\varphi$; it has
+        $\ell-|m|$ nodal cones in $\theta$.
+\end{itemize}
+
+The first few, in the convention of \eqref{eq:ylm}:
+\[
+\begin{aligned}
+  Y_{00} &= \sqrt{\frac{1}{4\pi}}, \\
+  Y_{10} &= \sqrt{\frac{3}{4\pi}}\cos\theta, &
+  Y_{1,\pm1} &= \mp\sqrt{\frac{3}{8\pi}}\sin\theta\,e^{\pm i\varphi}, \\
+  Y_{20} &= \sqrt{\frac{5}{16\pi}}(3\cos^2\theta-1), &
+  Y_{2,\pm1} &= \mp\sqrt{\frac{15}{8\pi}}\sin\theta\cos\theta\,e^{\pm i\varphi}, \\
+  Y_{2,\pm2} &= \sqrt{\frac{15}{32\pi}}\sin^2\theta\,e^{\pm 2i\varphi}.
+\end{aligned}
+\]
+
+\section{Why $\ell$ and $m$ are good quantum numbers}
+
+For a central potential $\hat H = -\tfrac12\nabla^2 + V(r)$,
+\[
+  [\hat H,\hat L^2] = 0, \qquad [\hat H,\hat L_z] = 0,
+\]
+because $\nabla^2$ is a scalar under rotations and $V$ depends on $r$ only.
+Therefore $\hat H$, $\hat L^2$ and $\hat L_z$ have a common eigenbasis, and
+each eigenstate is labelled by $(n,\ell,m)$ with energy independent of $m$
+(rotational invariance) and---for non-Coulomb potentials---also independent of
+$\ell$.
+
+\begin{remark}
+The energy does not depend on $m$ because $m$ is just which direction you
+measure $\hat L_z$ along. It may depend on $\ell$ through the centrifugal term.
+For the Coulomb potential it happens not to depend on $\ell$: that is the
+accidental degeneracy of \texttt{Physics/01}.
+\end{remark}
+
+\section{Spin \texorpdfstring{$\tfrac12$}{1/2} and the Pauli matrices}
+
+Electrons have an intrinsic angular momentum $\hat{\mathbf S}$ with
+$s=\tfrac12$ and two states, ``spin up'' and ``spin down''. It obeys the same
+algebra \eqref{eq:comm}, with $\hat{\mathbf S}=\tfrac12\boldsymbol{\sigma}$ in
+atomic units, where
+\[
+  \sigma_x = \begin{pmatrix}0&1\\1&0\end{pmatrix},\quad
+  \sigma_y = \begin{pmatrix}0&-i\\i&0\end{pmatrix},\quad
+  \sigma_z = \begin{pmatrix}1&0\\0&-1\end{pmatrix},
+\]
+\[
+  \sigma_i\sigma_j = \delta_{ij} + i\epsilon_{ijk}\sigma_k,
+  \qquad
+  [\sigma_i,\sigma_j] = 2i\epsilon_{ijk}\sigma_k,
+  \qquad
+  \mathrm{tr}\,\sigma_i = 0,\quad \sigma_i^2 = I .
+\]
+The total one-electron angular momentum is
+$\hat{\mathbf J} = \hat{\mathbf L} + \hat{\mathbf S}$, and $\hat L_z$ and
+$\hat S_z$ commute with $\hat H$ in the absence of spin--orbit coupling.
+
+\section{Adding angular momenta: $j = \ell \pm \tfrac12$}
+
+Coupling an orbital angular momentum $\ell$ with spin $\tfrac12$ gives
+\[
+  \mathbf j = \mathbf l \otimes \tfrac12
+  \;\Longrightarrow\;
+  j = \ell+\tfrac12 \quad\text{or}\quad j=\ell-\tfrac12,
+\]
+with dimensions $(2j+1)$, summing to $(2\ell+1)\cdot 2$. For $\ell=0$ only
+$j=\tfrac12$ exists.
+
+The Clebsch--Gordan expansion in the coupled basis
+$\{|\ell,m_\ell\rangle|\uparrow\downarrow\rangle\}$ is, for
+$m=-\!j,\dots,j$:
+\begin{align}
+  \left|\ell+\tfrac12,\,m\right\rangle
+  &= \sqrt{\frac{\ell+m+\tfrac12}{2\ell+1}}\,
+     \left|\ell,\,m-\tfrac12\right\rangle|{\uparrow}\rangle
+   + \sqrt{\frac{\ell-m+\tfrac12}{2\ell+1}}\,
+     \left|\ell,\,m+\tfrac12\right\rangle|{\downarrow}\rangle,
+  \label{eq:cgp}\\[4pt]
+  \left|\ell-\tfrac12,\,m\right\rangle
+  &= -\sqrt{\frac{\ell-m+\tfrac12}{2\ell+1}}\,
+     \left|\ell,\,m-\tfrac12\right\rangle|{\uparrow}\rangle
+   + \sqrt{\frac{\ell+m+\tfrac12}{2\ell+1}}\,
+     \left|\ell,\,m+\tfrac12\right\rangle|{\downarrow}\rangle.
+  \label{eq:cgm}
+\end{align}
+
+\begin{example}[$\ell=1$ coupled to spin]
+\[
+  \left|\tfrac32,\tfrac32\right\rangle = |1,1\rangle|\uparrow\rangle,
+  \qquad
+  \left|\tfrac12,\tfrac12\right\rangle
+  = -\frac{1}{\sqrt3}|1,0\rangle|\uparrow\rangle
+   + \sqrt{\frac23}|1,1\rangle|\downarrow\rangle,
+\]
+which is the standard $p_{1/2}$ state. Counting: for $\ell=1$,
+$j=\tfrac32$ has 4 states and $j=\tfrac12$ has 2, total $6=3\times2$.
+\end{example}
+
+\section{Selection rules and the driven atom}
+
+For a dipole interaction $\hat V \propto \hat{\mathbf r}\cdot\mathbf E(t)$, the
+matrix element is
+\[
+  \langle \ell'm'|\,\hat r_q\,|\ell m\rangle
+  \propto \int Y_{\ell'm'}^*\,r_q\,Y_{\ell m}\,d\Omega .
+\]
+Because $r_q$ has parity $(-1)$ and angular rank $1$, the integral vanishes
+unless
+\[
+  \Delta\ell = \pm 1, \qquad \Delta m = 0,\pm1 .
+\]
+More precisely, $\hat z$ (linear polarisation) has $q=0$ and requires
+$\Delta m = 0$; $\hat x,\hat y$ (circular components) require
+$\Delta m = \pm1$. The parity selection rule is the same statement: the
+initial and final states must have opposite parity.
+
+A laser therefore couples an $\ell$ state only to $\ell\pm1$. In the
+time-dependent calculation this means the Hamiltonian matrix is block-banded:
+each block is labelled by $m$, and its couplings are $\ell\leftrightarrow\ell\pm1$.
+The matrix is Hermitian and the evolution unitary; the magnitude of the
+coupling is the dipole matrix element.
+
+\section{Real versus complex harmonics}
+
+The complex $Y_{\ell m}$ are the eigenfunctions of $\hat L_z$ and are what the
+solver naturally uses. For rendering $|\psi|^2$ the real combinations are
+often easier:
+\[
+  p_x \propto \frac{Y_{1,-1}-Y_{1,1}}{\sqrt2}
+  \propto \sin\theta\cos\varphi, \qquad
+  p_y \propto \frac{i(Y_{1,-1}+Y_{1,1})}{\sqrt2}
+  \propto \sin\theta\sin\varphi, \qquad
+  p_z = Y_{10} \propto \cos\theta .
+\]
+Both descriptions are unitarily equivalent; the choice only affects how the
+orbitals look and whether a label is $m$ or a cartesian axis.
+
+\section{Exercises}
+
+\begin{enumerate}[label=\textbf{Exercise \arabic*.}, leftmargin=*]
+  \item Starting from $\hat L_i = \epsilon_{ijk}\hat r_j\hat p_k$ and
+        $[\hat r_i,\hat p_j]=i\delta_{ij}$, prove
+        $[\hat L_i,\hat L_j]=i\epsilon_{ijk}\hat L_k$ and
+        $[\hat L^2,\hat L_z]=0$.
+
+  \item Use $\hat L_\pm$ to show that $m$ is raised by one, and derive
+        $\|\hat L_\pm|\ell,m\rangle\|^2 = \ell(\ell+1)-m(m\pm1)$.
+
+  \item Verify the orthonormalisation
+        $\int |Y_{10}|^2 d\Omega = 1$ and
+        $\int Y_{11}^*Y_{1,-1}d\Omega = 0$ by explicit integration.
+
+  \item Check the Clebsch--Gordan coefficients for $\ell=1$, $j=\tfrac12$:
+        show $\left|\tfrac12,\tfrac12\right\rangle$ of \eqref{eq:cgm} is
+        normalised and orthogonal to $\left|\tfrac32,\tfrac12\right\rangle$.
+
+  \item \textbf{Code test.} Integrate on the sphere with a Gauss--Legendre rule
+        in $\cos\theta$ and a uniform sweep in $\varphi$: check
+        (a) $\int Y_{\ell m}^*Y_{\ell'm'}d\Omega=\delta$ for
+        $\ell\le 3$ to $10^{-12}$;
+        (b) the dipole matrix element $\langle\ell'm'|\cos\theta|\ell m\rangle$
+        is zero unless $\ell'=\ell\pm1$ and $m'=m$;
+        (c) the number of $j$ states for $\ell=0,1$ adds up to
+        $\sum_j(2j+1)=2(2\ell+1)$.
+\end{enumerate}
+
+\section{Where this sits in NSFS}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Item & Stage & Where it is used \\
+\midrule
+$\hat L^2,\hat L_z$ algebra & 5 & labels $\ell,m$ for the radial solver \\
+spherical harmonics & 8 & $|\psi|^2$ rendering of orbitals \\
+spin and Pauli & 6 & Dirac equation, spin--orbit \\
+CG coupling & 6 & $j$-basis for the Dirac equation \\
+selection rules & 7 & laser coupling in the TDSE \\
+real harmonics & 8 & nicer pictures \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}

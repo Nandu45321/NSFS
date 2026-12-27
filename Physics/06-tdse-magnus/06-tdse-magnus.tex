@@ -1,0 +1,309 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\title{\textbf{The Time-Dependent Schr\"odinger Equation and the Magnus Expansion}}
+\author{NSFS --- Physics 06}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This note collects the time-dependent part of NSFS. The solution of
+$i\partial_t\psi = H(t)\psi$ is a time-ordered exponential; when the
+Hamiltonian is constant the answer is phases, and when it is not the Magnus
+expansion rewrites the propagator as the exponential of a Hermitian generator.
+The laser enters through the dipole approximation, first in the length gauge
+and then in the velocity gauge. The test hierarchy is a two-level Rabi
+oscillation first and a driven hydrogen atom second.
+\end{abstract}
+
+\tableofcontents
+
+\section{The equation and its propagator}
+
+The time-dependent Schr\"odinger equation in atomic units is
+\[
+  i\,\partial_t\psi(t) = \hat H(t)\psi(t).
+\]
+Given $\psi(t_0)$, the solution is
+\[
+  \psi(t) = \hat U(t,t_0)\,\psi(t_0),
+\]
+where the propagator satisfies $i\partial_t \hat U = \hat H(t)\hat U$ and
+$\hat U(t_0,t_0)=I$. Formally
+\[
+  \hat U(t,t_0) = \mathcal{T}\exp\left(-i\int_{t_0}^{t}\hat H(s)\,ds\right),
+\]
+with $\mathcal{T}$ the time-ordering operator. It is \emph{not} a matrix
+exponential of the integral of $\hat H$ unless the Hamiltonian commutes with
+itself at different times.
+
+\section{Stationary states}
+
+If $\hat H$ is time-independent with eigenpairs $(E_n,\varphi_n)$ and
+$\psi(0)=\sum_n c_n\varphi_n$, then
+\[
+  \psi(t) = \sum_n c_n\,e^{-iE_n t}\,\varphi_n .
+\]
+Every component is a pure phase. For a superposition of two states the density
+oscillates:
+\[
+  |\psi(t)|^2 = |c_1|^2|\varphi_1|^2 + |c_2|^2|\varphi_2|^2
+  + c_1^*c_2\,e^{i\omega_{21}t}\varphi_1^*\varphi_2
+  + \text{c.c.},
+  \qquad
+  \omega_{21} = E_2 - E_1 .
+\]
+
+\begin{example}[Hydrogen $1s$--$2p$ beat]
+$E_{2p}-E_{1s} = 0.375$ Ha $=10.204$ eV. The beat period is
+\[
+  T = \frac{2\pi}{\Delta E} = 16.755\ \text{a.u. of time}
+    = 4.05\times10^{-16}\ \text{s},
+\]
+which is one optical cycle of $121.6$ nm light---as it must be.
+\end{example}
+
+\section{Norm conservation and unitarity}
+
+\begin{theorem}
+If $\hat H(t)$ is Hermitian for every $t$, then $\hat U(t,t_0)$ is unitary and
+$\|\psi(t)\|=\|\psi(t_0)\|$ for all $t$.
+\end{theorem}
+
+\begin{proof}
+Let $\hat U$ solve $i\partial_t\hat U = \hat H\hat U$ and set
+$\hat V = \hat U^\dagger$. Then
+\[
+  i\partial_t\hat V = i(\partial_t \hat U)^\dagger
+  = (-i\hat H\hat U)^\dagger = -i\hat U^\dagger \hat H = -i\hat V\hat H ,
+\]
+so $\partial_t(\hat U\hat V)=0$ and, with $\hat U(t_0)\hat V(t_0)=I$,
+$\hat U\hat U^\dagger=I$. The norm follows immediately.
+\end{proof}
+
+This is the invariant that a time integrator must preserve. The Magnus scheme
+does so by exponentiating a Hermitian generator; a naive Euler step does not.
+
+\section{Coupling to a laser field}
+
+In the dipole approximation the spatial dependence of the field across the
+atom is neglected (valid since $\lambda\sim10^2$ nm $\gg a_0\approx0.05$ nm).
+The electron couples to the electric field $\mathbf E(t)$ through its dipole
+operator.
+
+\subsection{Length gauge}
+
+\[
+  \hat H(t) = \hat H_0 + \hat H_{\rm int}(t),
+  \qquad
+  \hat H_{\rm int} = \mathbf E(t)\cdot\hat{\mathbf r}
+\]
+(for a field polarised along $\hat z$, $\hat H_{\rm int}=E(t)\hat z$; the sign
+follows from the electron charge $-1$). The matrix elements are
+$\langle\ell'm'|\hat z|\ell m\rangle$: the dipole matrix elements from
+\texttt{Physics/03}, nonzero only for $\Delta\ell=\pm1$, $\Delta m=0$.
+
+\subsection{Velocity gauge}
+
+The same physics, obtained by a gauge transformation, is
+\[
+  \hat H_{\rm int} = \frac1c\mathbf A(t)\cdot\hat{\mathbf p},
+  \qquad
+  \mathbf E(t) = -\frac1c\partial_t\mathbf A(t)
+\]
+(in atomic units). For a field $E(t)=E_0\cos(\omega t)$ this is a coupling to
+$\hat p$ with amplitude $\propto E_0/\omega$.
+
+\subsection{Which gauge to use}
+
+Exact results are gauge independent. With a truncated basis the gauges differ
+at the level of the basis error: the velocity-gauge operator weights the
+region where the wavefunction is large differently, and the length gauge
+usually converges faster for bound-state calculations. Check both when
+possible; a large discrepancy means the basis is too small.
+
+\section{Why a time-dependent Hamiltonian is harder}
+
+When $\hat H$ depends on $t$, its eigenstates at time $t$ are not eigenstates
+at time $t'$; the solution the time-ordered exponential cannot be a simple phase per
+component. In the interaction picture,
+\[
+  \hat H_I(t) = e^{i\hat H_0 t}\,\hat H_{\rm int}(t)\,e^{-i\hat H_0 t},
+\]
+and the propagator is the time-ordered exponential of $\hat H_I$. This is
+exactly the object that the Magnus expansion approximates.
+
+\section{The Magnus expansion}
+
+Write $\hat U(t,t_0)=\exp(-i\hat\Omega(t,t_0))$ with $\hat\Omega$ Hermitian.
+Then
+\[
+  \hat\Omega = \hat\Omega_1 + \hat\Omega_2 + \cdots,
+\]
+\[
+  \hat\Omega_1 = \int_{t_0}^{t}\hat H(t_1)\,dt_1,
+  \qquad
+  \hat\Omega_2 = -\frac{i}{2}\int_{t_0}^{t}dt_1\int_{t_0}^{t_1}dt_2\,
+  [\hat H(t_1),\hat H(t_2)] .
+\]
+Truncating at order $m$ gives a propagator that is unitary to all orders and
+accurate to $O(T^{m+1})$ for a step of length $T$. The detailed derivation and
+the gauge-invariant sign conventions are in \texttt{Math/05}.
+
+\begin{remark}
+The second term is the commutator correction: it is what encodes the
+time-ordering of non-commuting pieces of the Hamiltonian. It vanishes for a
+constant Hamiltonian, which is why the first term alone is exact only then.
+\end{remark}
+
+\section{The fourth-order scheme in practice}
+
+For a step $[t_n,t_n+h]$ the two-point Gauss points are
+\[
+  c_1 = \frac12-\frac{\sqrt3}{6}, \qquad
+  c_2 = \frac12+\frac{\sqrt3}{6},
+\]
+and with $\hat H_{1,2} = \hat H(t_n + c_{1,2}h)$ the generator is
+\[
+  \hat\Omega^{[4]} = \frac{h}{2}(\hat H_1+\hat H_2)
+  - \frac{i\sqrt3\,h^2}{12}[\hat H_1,\hat H_2].
+\]
+The step is $\hat U_{n+1} = \exp(-i\hat\Omega^{[4]})\hat U_n$, with the
+exponential computed by eigendecomposition of the Hermitian
+$\hat\Omega^{[4]}$ (or by Taylor for small norm). Two evaluations of $\hat H$
+per step, one commutator, one exponential.
+
+\subsection{Step size and convergence}
+
+The local error is $O(h^5)$ (five powers of the step in the generator's
+missing term) and the global error is $O(h^4)$. Practical controls:
+\begin{enumerate}[label=(\arabic*)]
+  \item \textbf{Compare with a smaller step.} Halving $h$ should divide the
+        difference by 16; if it does not, the error is not yet in the
+        asymptotic regime.
+  \item \textbf{Compare with second order.} The difference between
+        $\Omega^{[4]}$ and $\Omega_2$ estimates the error directly.
+  \item \textbf{Choose $h$ from the fastest scale.} For a laser of frequency
+        $\omega$ and amplitude $E_0$, the drive period $2\pi/\omega$ and the
+        Rabi frequency $\Omega$ set $h\lesssim 1/(20\omega)$ and
+        $h\lesssim 1/(50\Omega)$.
+  \item \textbf{Check unitarity.} $\|\psi\|^2$ must stay constant to
+        $10^{-12}$ per step.
+\end{enumerate}
+
+\section{Test systems}
+
+\subsection{Two-level Rabi problem}
+
+Take
+\[
+  \hat H(t) = \frac{\omega_0}{2}\sigma_z
+  + \frac{\Omega}{2}\cos(\omega t)\,\sigma_x .
+\]
+In the rotating-wave approximation with detuning $\Delta = \omega_0-\omega$,
+\[
+  P_e(t) = \frac{\Omega^2}{\Omega^2+\Delta^2}
+  \sin^2\!\left(\frac{\Omega_R t}{2}\right),
+  \qquad
+  \Omega_R = \sqrt{\Omega^2+\Delta^2}.
+\]
+On resonance ($\Delta=0$) the population oscillates between the two levels;
+at $t=\pi/\Omega$ it is fully transferred ($\pi$ pulse). The circularly
+polarised field
+\[
+  \hat H(t) = \frac{\omega_0}{2}\sigma_z
+  + \frac{\Omega}{2}\left(\cos\omega t\,\sigma_x+\sin\omega t\,\sigma_y\right)
+\]
+has the same formula without the rotating-wave approximation (exact in the
+rotating frame).
+
+\subsection{Worked numbers}
+
+\begin{example}[Rabi pulses]
+Take $\omega_0 = 0.375$ Ha and a resonant drive $\omega=\omega_0$ with
+$\Omega=0.01$ Ha. Then $\Omega_R=0.01$ and the $\pi$-pulse time is
+\[
+  t_\pi = \frac{\pi}{\Omega} = 314.16\ \text{a.u.} = 7.60\ \text{fs}.
+\]
+With detuning $\Delta=0.01$ Ha the maximum transfer is
+$\Omega^2/(\Omega^2+\Delta^2)=\tfrac12$ and the oscillation period is
+$2\pi/\Omega_R = 444.3$ a.u. $=10.75$ fs.
+\end{example}
+
+\subsection{The driven atom}
+
+Once the two-level test passes, use the full hydrogen basis: $\hat H_0$ from
+\texttt{Physics/01} (or the Dirac block), $\hat H_{\rm int}=E(t)\hat z$ in the
+length gauge, and the dipole couplings from \texttt{Physics/03}
+($\ell\to\ell\pm1$). Start from $\psi(0)=\varphi_{1s}$ and check
+\begin{enumerate}[label=(\arabic*)]
+  \item the norm stays 1;
+  \item on resonance with the $1s\to2p$ gap the population transfers and
+        oscillates;
+  \item the time-averaged $|c_{2p}|^2$ agrees with the Rabi formula for the
+        smallest drive amplitudes.
+\end{enumerate}
+The driven atom is the first calculation where everything joins: radial basis,
+spherical harmonics, dipole matrix elements and time integration.
+
+\section{Exercises}
+
+\begin{enumerate}[label=\textbf{Exercise \arabic*.}, leftmargin=*]
+  \item Starting from $\hat H(t)=\frac{\omega_0}{2}\sigma_z
+        +\frac{\Omega}{2}\cos(\omega t)\sigma_x$, change to the rotating frame,
+        drop the counter-rotating term, and derive the Rabi formula above.
+
+  \item Show that a unitary $\hat U$ preserves the norm and that the
+        Magnus-truncated propagator is unitary for every $h$ because
+        $\hat\Omega^{[4]}$ is Hermitian.
+
+  \item Show that $\hat\Omega_2$ vanishes for a constant Hamiltonian. Then
+        argue why the $\Omega_1$ truncation is exact in that case but not
+        when the field is turned on.
+
+  \item For $1s$ plus $2p$ of hydrogen, compute the beat period and the
+        corresponding photon energy and wavelength. Compare with the optical
+        period of the transition.
+
+  \item \textbf{Code test.} Integrate the two-level system with
+        $\hat\Omega^{[4]}$ and compare with the Rabi formula.
+        (a) On resonance with $\Omega=0.01$, check the population at
+        $t=\pi/\Omega$ is $1$ to $10^{-3}$ and the norm error is $<10^{-12}$.
+        (b) Halve the step and check the global error drops by 16.
+        (c) Check the detuned maximum transfer is $\Omega^2/(\Omega^2+\Delta^2)$.
+\end{enumerate}
+
+\section{Where this sits in NSFS}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Item & Stage & Where it is used \\
+\midrule
+propagator, unitarity & 7 & all time-dependent runs \\
+stationary phases & 7 & $1s$--$2p$ beat check \\
+dipole coupling & 7 & laser--atom interaction \\
+Magnus 2nd order & 7 & prototype integrator \\
+Magnus 4th order & 7 & production integrator \\
+Rabi test & 7 & integration test before the full atom \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}

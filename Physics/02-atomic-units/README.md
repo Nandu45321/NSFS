@@ -1,3 +1,3 @@
-# Atomic units (Hartree, Bohr)
+# Atomic units
 
-Not started yet.
+Note: [`02-atomic-units.tex`](02-atomic-units.tex) — compiled: [`02-atomic-units.pdf`](02-atomic-units.pdf)

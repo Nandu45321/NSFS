@@ -1,3 +1,3 @@
-# Schrodinger equation, radial form (u(r) = r*R(r), with u(0) = 0)
+# The radial Schrödinger equation
 
-Not started yet.
+Note: [`01-schrodinger-radial.tex`](01-schrodinger-radial.tex) — compiled: [`01-schrodinger-radial.pdf`](01-schrodinger-radial.pdf)

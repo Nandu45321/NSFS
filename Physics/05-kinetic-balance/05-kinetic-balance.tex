@@ -1,0 +1,275 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\title{\textbf{Kinetic Balance}}
+\author{NSFS --- Physics 05}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A finite-basis Dirac calculation goes wrong in two ways: the spectrum is
+unbounded below, so the Rayleigh--Ritz argument of the Schr\"odinger equation
+does not apply; and independent bases for the large and small components
+produce spurious states in the gap. Kinetic balance removes the second problem
+by constructing the small basis from the large one through
+$\boldsymbol{\sigma}\cdot\mathbf{p}$. Dual kinetic balance (Shabaev et al.\
+2004) symmetrises the construction and fixes the remaining negative-spectrum
+artifacts. This is the hardest part of the project, and the one most likely to
+produce plausible-looking wrong numbers.
+\end{abstract}
+
+\tableofcontents
+
+\section{Why the variational argument fails for Dirac}
+
+For a Schr\"odinger operator bounded below, the Rayleigh quotient
+\[
+  R[\psi] = \frac{\langle\psi|H|\psi\rangle}{\langle\psi|\psi\rangle}
+\]
+has a minimum, which is the ground energy. For the Dirac Hamiltonian
+$\hat H_D = c\boldsymbol{\alpha}\cdot\mathbf p + \beta c^2 + V$ the spectrum is
+\[
+  (-\infty,-c^2] \cup [c^2,\infty)
+  \quad(\text{plus bound states between }-c^2 \text{ and } c^2).
+\]
+Given any trial spinor, one can add a large component in the negative-energy
+sector and make $R[\psi]$ as negative as desired. There is no minimum.
+
+Consequences:
+\begin{enumerate}[label=(\arabic*)]
+  \item One cannot use the lowest eigenvalue of the finite-basis Dirac matrix
+        as an approximation of the ground state.
+  \item One must either work in the \emph{no-pair} formalism (project onto the
+        positive-energy subspace) or, in practice, accept that the finite-basis
+        spectrum contains both signs and judge only the states near the
+        physical ones.
+  \item The finite dimension of the basis is itself an approximation to two
+        continua. Some of the approximate negative-energy states can leak into
+        the gap and look like bound states.
+\end{enumerate}
+
+\section{Spurious states}
+
+A \emph{spurious state} is an eigenvalue of the finite-basis Dirac matrix that
+has no counterpart in the true spectrum: it lies in the gap $(-c^2,c^2)$ or
+among the positive states, and it does not converge as the basis grows.
+
+They appear when the small and large components are approximated
+independently. The reason is the nonrelativistic relation
+\[
+  \chi \approx \frac{\boldsymbol{\sigma}\cdot\mathbf p}{2c}\,\phi :
+\]
+the small component is a derivative of the large one. If the small basis is
+chosen independently, the operator $\boldsymbol{\sigma}\cdot\mathbf p/2c$ does
+not map the large space into the small space, the two blocks do not pair
+correctly, and the discrete matrix acquires eigenvalues that are artifacts of
+the mismatch.
+
+\section{Kinetic balance}
+
+\begin{definition}[Kinetic balance]
+Let $\{\phi_i\}$ be the basis for the large component. Define the small-component
+basis by
+\[
+  \chi_i = \frac{\boldsymbol{\sigma}\cdot\mathbf p}{2c}\,\phi_i .
+\]
+The pair $(\phi_i,\chi_i)$ is \emph{kinetically balanced}.
+\end{definition}
+
+The construction is the discretised version of the nonrelativistic relation,
+and its effect is that the matrix element of the off-diagonal block is
+represented consistently on both sides.
+
+In a central field with radial quantum number $\kappa$ the operator acts as
+\[
+  (\boldsymbol{\sigma}\cdot\mathbf p)\,\frac{f(r)}{r}\Omega_{\kappa m}
+  = \frac{i}{r}\left(f'(r) + \frac{\kappa}{r}f(r)\right)\Omega_{-\kappa m},
+\]
+so for large-component radial functions $f_i$ the balanced small functions are
+\[
+  g_i(r) = \frac{1}{2c}\left(f_i'(r) + \frac{\kappa}{r}f_i(r)\right).
+\]
+For a B-spline basis $f_i = B_i$, the small functions involve $B_i'$ and
+$B_i/r$; when the large component is stored as $P_i = rB_i$ the derivative is
+taken analytically and stays inside the spline space (times $r$).
+
+\section{Dual kinetic balance}
+
+Kinetic balance fixes the positive spectrum but leaves some spurious states
+associated with the discretised negative continuum. The \emph{dual kinetic
+balance} (DKB) of Shabaev, Tupitsyn, Yerokhin, Plunien and Soff
+(\emph{Phys.\ Rev.\ A} \textbf{70}, 062104 (2004)) applies the balance on both
+sides: for each generating function $T_i(r,\theta,\varphi)$ one includes the
+symmetric pair
+\[
+  \Psi_i^{(+)} = \begin{pmatrix} T_i \\[2pt]
+  \dfrac{\boldsymbol{\sigma}\cdot\mathbf p}{2c}T_i \end{pmatrix},
+  \qquad
+  \Psi_i^{(-)} = \begin{pmatrix}
+  \dfrac{\boldsymbol{\sigma}\cdot\mathbf p}{2c}T_i \\[2pt] T_i \end{pmatrix}.
+\]
+The resulting finite-basis Dirac matrix is symmetric, the positive-energy
+states converge and the negative-spectrum artifacts are pushed out of the gap.
+DKB is the recommended construction for any basis large enough to need it.
+
+\begin{remark}
+Kinetic balance is the necessary condition for the method to work at all. DKB
+is the improvement that makes the negative spectrum behave. If you only
+implement one, implement kinetic balance; if you want clean gap counts, DKB.
+\end{remark}
+
+\section{Checking the result}
+
+The tests that distinguish a correct Dirac solver from a plausible one:
+
+\begin{enumerate}[label=(\arabic*)]
+  \item \textbf{Exact energies.} Compare every positive bound level with the
+        Sommerfeld formula of \texttt{Physics/04}; the error should decrease
+        with the basis size and approach zero as $R\to\infty$.
+  \item \textbf{Count states in the gap.} With kinetic balance the number of
+        eigenvalues in $(-c^2,c^2)$ that are not physical bound states should
+        be zero, or small and decreasing. DKB should give zero.
+  \item \textbf{Nonrelativistic limit.} Set $c\to\infty$: the positive levels
+        must reproduce the Schr\"odinger values, $Q/P = O(1/c)$.
+  \item \textbf{Commutator identities.} The finite matrices should satisfy
+        the discretised commutation relations to the accuracy of the basis.
+  \item \textbf{Basis convergence.} Double the basis at fixed $R$ and at fixed
+        $N$; the first should converge the eigenvalue, the second reveals
+        linear dependence.
+\end{enumerate}
+
+\section{Known pitfalls}
+
+\begin{enumerate}[label=(\arabic*)]
+  \item \textbf{Box size.} The bound states are accurate only once the box $R$
+        contains the wavefunction. For $1s$ in hydrogen $R\approx30$ is enough
+        to $10^{-6}$ Ha; for high $n$ or near-continuum states $R$ dominates
+        the error, and the "continuum" is a set of box pseudo-states.
+  \item \textbf{Near-linear dependence.} $\chi_i$ is a derivative of
+        $\phi_i$. Derivatives of high-order splines overlap strongly, so the
+        small-component overlap matrix can become ill-conditioned. Keep the
+        spline order moderate ($p=3$--$4$) and monitor $\kappa(S)$.
+  \item \textbf{Spline order.} The large component needs $C^{p-1}$; the small
+        component is one derivative lower, so it is $C^{p-2}$. Use $p\ge3$ in
+        practice.
+  \item \textbf{Sign of $\kappa$.} The map $\ell = \kappa$ for $\kappa>0$ and
+        $\ell=-\kappa-1$ for $\kappa<0$ must match the radial operator; a
+        sign flip gives a nonrelativistic limit that is wrong by more than the
+        relativistic correction.
+  \item \textbf{"Intruder" states.} Excited levels of the discretised
+        negative continuum can appear near the positive spectrum. Check the
+        node count and the $\langle\chi|\chi\rangle$ fraction (should be
+        $O(\alpha^2)$ for positive energy) to identify them.
+\end{enumerate}
+
+\section{Worked examples}
+
+\begin{example}[$\kappa=-1$, large $P=re^{-\beta r}$]
+With $P = re^{-\beta r}$ and $\kappa=-1$,
+\[
+  \frac{dP}{dr} + \frac{\kappa P}{r}
+  = \left(1-\beta r\right)e^{-\beta r} - e^{-\beta r}
+  = -\beta\,r e^{-\beta r} = -\beta P .
+\]
+So the balanced small component is
+\[
+  Q = -\frac{\beta}{2c}\,P .
+\]
+The balance keeps the exponential in the same family: the balanced small
+function is proportional to the large one. With $\beta=1$ and $c=1/\alpha$
+($\alpha$ the fine-structure constant), $Q/P=-\alpha/2$.
+\end{example}
+
+\begin{example}[$\kappa=+1$, large $P=r^2e^{-\beta r}$]
+Now
+\[
+  \frac{dP}{dr} + \frac{\kappa P}{r}
+  = (2r-\beta r^2)e^{-\beta r} + r e^{-\beta r}
+  = \left(3r-\beta r^2\right)e^{-\beta r}.
+\]
+The balanced small component is
+\[
+  Q = \frac{1}{2c}\left(3r-\beta r^2\right)e^{-\beta r} :
+\]
+a mixture of $r e^{-\beta r}$ and $r^2 e^{-\beta r}$. An independent small
+basis made only of $r^2 e^{-\gamma r}$ functions cannot reproduce it; this is
+exactly the failure that produces spurious states.
+\end{example}
+
+\begin{example}[Dimension counting]
+A kinetically balanced basis built from $N$ large functions has $N$ small
+partners, so the finite Dirac matrix has $2N$ eigenvalues: in the
+nonrelativistic limit, $N$ positive-energy and $N$ negative-energy states.
+The physical bound states occupy part of the positive region; every additional
+eigenvalue found in the gap $(-c^2,c^2)$ is spurious. With DKB the same $N$
+generators give $N$ positive and $N$ negative states and the gap is clean.
+An unbalanced independent small basis of $M$ functions gives $N+M$ eigenvalues
+and no such control.
+\end{example}
+
+\section{Exercises}
+
+\begin{enumerate}[label=\textbf{Exercise \arabic*.}, leftmargin=*]
+  \item Show that the Rayleigh quotient of $\hat H_D$ is unbounded below by
+        constructing a trial spinor with large negative-energy component.
+
+  \item Starting from the radial equations
+        \begin{align*}
+          P' + \frac{\kappa}{r}P &= \frac{2c^2+\varepsilon-V}{c}Q,\\
+          Q' - \frac{\kappa}{r}Q &= -\frac{\varepsilon-V}{c}P,
+        \end{align*}
+        eliminate $Q$ in the limit $|\varepsilon-V|\ll 2c^2$ and recover
+        $Q\approx(P'+\kappa P/r)/(2c)$.
+
+  \item Apply kinetic balance to $P = r e^{-\beta r}$, $\kappa=-1$, and to
+        $P = r^2 e^{-\beta r}$, $\kappa=+1$. In each case state whether the
+        balanced small function lies in the span of the large basis.
+
+  \item Write the DKB basis pair for a set $\{T_i\}$ and show that the
+        resulting Dirac matrix is symmetric. Explain in one sentence why the
+        pair structure fixes the negative-energy artifacts.
+
+  \item \textbf{Code test.} Build the Dirac matrix for hydrogen $s_{1/2}$
+        with cubic B-splines, $c=1/\alpha$, and both kinetic balance and DKB.
+        (a) Check the $1s$ eigenvalue against the Sommerfeld formula to
+        $10^{-6}$ Ha.
+        (b) Count eigenvalues in $(-c^2,c^2)$; with DKB the count must be
+        zero.
+        (c) Show that the small-component norm satisfies
+        $\langle\chi|\chi\rangle\approx \alpha^2/4\,\langle\phi|\phi\rangle$
+        for the $1s$ state, and explain the factor.
+\end{enumerate}
+
+\section{Where this sits in NSFS}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Item & Stage & Where it is used \\
+\midrule
+unbounded spectrum & 6 & why Rayleigh--Ritz fails \\
+spurious states & 6 & diagnosis via gap count \\
+kinetic balance & 6 & small basis from large basis \\
+dual kinetic balance & 6 & clean negative spectrum \\
+pitfalls & 6 & box size, linear dependence, spline order \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}

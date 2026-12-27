@@ -1,3 +1,3 @@
-# Dirac equation, spinors, spin-orbit and fine structure
+# The Dirac equation
 
-Not started yet.
+Note: [`04-dirac-equation.tex`](04-dirac-equation.tex) — compiled: [`04-dirac-equation.pdf`](04-dirac-equation.pdf)

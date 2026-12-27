@@ -1,3 +1,3 @@
-# Time-dependent Schrodinger equation, Magnus expansion
+# The time-dependent Schrödinger equation and Magnus
 
-Not started yet.
+Note: [`06-tdse-magnus.tex`](06-tdse-magnus.tex) — compiled: [`06-tdse-magnus.pdf`](06-tdse-magnus.pdf)

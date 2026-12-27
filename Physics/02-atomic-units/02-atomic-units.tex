@@ -1,0 +1,219 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\title{\textbf{Atomic Units}}
+\author{NSFS --- Physics 02}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+One short note that fixes the unit system for the whole code. Starting from SI
+we set $\hbar = m_e = e = 4\pi\epsilon_0 = 1$. Everything else---the Bohr
+radius, the Hartree, the atomic time, the speed of light---follows. The
+note ends with the conversion table and with the reduced-mass correction that
+version 1 deliberately ignores.
+\end{abstract}
+
+\tableofcontents
+
+\section{The definitions}
+
+In SI the Schr\"odinger equation of a hydrogenic atom is
+\[
+  \left[-\frac{\hbar^2}{2m_e}\nabla^2 - \frac{Ze^2}{4\pi\epsilon_0 r}\right]\psi = E\psi .
+\]
+Choose units so that the four constants in this equation are all $1$:
+\[
+  \hbar = 1,\qquad m_e = 1,\qquad e = 1,\qquad 4\pi\epsilon_0 = 1 .
+\]
+Then the equation becomes
+\[
+  \left[-\frac12\nabla^2 - \frac{Z}{r}\right]\psi = E\psi ,
+\]
+and the unit of length and energy are fixed by dimensional analysis:
+
+\begin{definition}[Derived units]
+\[
+  a_0 = \frac{4\pi\epsilon_0\hbar^2}{m_e e^2} \quad\text{(Bohr radius)},
+  \qquad
+  E_h = \frac{e^2}{4\pi\epsilon_0 a_0} \quad\text{(Hartree)},
+  \qquad
+  \tau_0 = \frac{\hbar}{E_h} \quad\text{(atomic time)} .
+\]
+In this system $a_0 = 1$, $E_h = 1$, and all energies are in Hartree, lengths
+in Bohr.
+\end{definition}
+
+\section{The numbers}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Quantity & Value in SI & IN atomic units \\
+\midrule
+Bohr radius $a_0$ & $5.29177210903\times10^{-11}$ m & 1 \\
+ & $0.529177210903$ \AA & \\
+Hartree $E_h$ & $4.3597447222071\times10^{-18}$ J & 1 \\
+ & $27.211386245988$ eV & 1 \\
+ & $2$ Ry & \\
+atomic time $\tau_0$ & $2.4188843265857\times10^{-17}$ s & 1 \\
+atomic velocity $a_0/\tau_0$ & $2.18769126364\times10^{6}$ m/s & 1 \\
+speed of light $c$ & $2.99792458\times10^{8}$ m/s & $137.035999084$ \\
+fine structure $\alpha$ & $7.2973525693\times10^{-3}$ & $1/c$ \\
+atomic field $E_h/(e a_0)$ & $5.14220674763\times10^{11}$ V/m & 1 \\
+atomic field $B$ & $2.35051756758\times10^{5}$ T & 1 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The speed of light is not $1$: in atomic units
+\[
+  c = \frac{1}{\alpha} = 137.035999084\dots
+\]
+This number appears whenever relativity enters: the Dirac equation has
+$c\,\boldsymbol{\alpha}\cdot\mathbf{p}$, so the relativistic correction is
+non-relativistically small in powers of $\alpha$. Similarly the fine structure
+constant is
+\[
+  \alpha = \frac{e^2}{4\pi\epsilon_0\hbar c} = \frac{1}{c},
+  \qquad
+  \alpha^2 \approx 5.325\times10^{-5} .
+\]
+
+\section{Converting results back}
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+From & To \\
+\midrule
+1 Hartree & $27.211386245988$ eV \\
+1 Hartree & $4.3597447222071\times10^{-18}$ J \\
+1 Hartree & $2$ Ry \\
+1 Ry & $13.605693122994$ eV $=0.5$ Ha \\
+1 eV & $0.036749322175655$ Ha \\
+1 Bohr & $5.29177210903\times10^{-11}$ m \\
+1 atomic time & $2.4188843265857\times10^{-17}$ s \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{example}[Hydrogen ground state in every unit]
+$E_1 = -1/2$ Ha $= -13.605693$ eV $= -1$ Ry $= -2.1798723611\times10^{-18}$ J.
+The spacing between $1s$ and $2p$ is $\Delta E = 0.375$ Ha $= 10.204$ eV
+$= 0.75$ Ry.
+\end{example}
+
+\section{Reduced mass: what v1 ignores}
+
+The two-body hydrogen problem reduces to a one-body problem with the
+\emph{reduced mass}
+\[
+  \mu = \frac{m_e m_p}{m_e + m_p}
+     = \frac{m_e}{1 + m_e/m_p},
+  \qquad
+  \frac{m_e}{m_p} = 5.44617021487\times10^{-4}.
+\]
+The atomic unit of energy is proportional to the mass scale, so replacing $m_e$
+by $\mu$ scales all energies by
+\[
+  \frac{\mu}{m_e} = \frac{1}{1+m_e/m_p} = 0.9994556794\dots
+\]
+a shift of $5.44\times10^{-4}$ relative, i.e.\ about $0.0074$ eV for the
+ground state:
+\[
+  E_1(\mu) = -0.5\times 0.9994556794\ \text{Ha} = -13.5983\ \text{eV}.
+\]
+
+In atomic units the reduced mass \emph{is} the atomic mass: if the code uses
+$m_e=1$ it is solving the infinite-nuclear-mass problem. Version 1 of NSFS will
+do that, and every result will differ from the measured hydrogen spectrum by
+this $0.05\%$ plus the Lamb shift. Both are documented deviations, not bugs.
+
+\begin{remark}
+The correct statement is that atomic units are defined with the electron mass,
+and the proton's finite mass is a perturbation. For deuterium the shift is
+smaller ($m_e/m_d\approx 2.72\times10^{-4}$), and the isotope shift is precisely
+this mass effect.
+\end{remark}
+
+\section{The fine-structure scale}
+
+If the nonrelativistic energy is $E_n = -Z^2/(2n^2)$ Ha, the relativistic
+corrections are smaller by $\alpha^2$:
+\[
+  \alpha^2 \approx 5.325\times10^{-5},
+  \qquad
+  \frac{\alpha^2}{2} \approx 2.663\times10^{-5}\ \text{Ha}
+  \approx 7.25\times10^{-4}\ \text{eV}.
+\]
+The exact Dirac hydrogen binding energy is
+\[
+  E_{\rm bind} = c^2\left(1-\sqrt{1-(Z\alpha)^2}\right)
+  \approx \frac{(Z\alpha)^2}{2}c^2 + \frac{(Z\alpha)^4}{8}c^2
+  = \frac{Z^2}{2} + \frac{Z^4\alpha^2}{8}\ \text{Ha},
+\]
+so for $Z=1$ the relativistic correction to $1s$ is
+$\alpha^2/8\approx 6.66\times10^{-6}$ Ha $=1.81\times10^{-4}$ eV. It is far
+below the nonrelativistic hydrogen binding energy of $0.5$ Ha, which is why
+the Schr\"odinger solver is enough for stage 4 and Dirac is only needed for
+the fine-structure target.
+
+\section{Exercises}
+
+\begin{enumerate}[label=\textbf{Exercise \arabic*.}, leftmargin=*]
+  \item Starting from
+        $a_0 = 4\pi\epsilon_0\hbar^2/(m_e e^2)$, show that
+        $E_h = e^2/(4\pi\epsilon_0 a_0) = m_e e^4/(4\pi\epsilon_0)^2\hbar^2$
+        and evaluate the numerical value in eV.
+
+  \item Show that $E_h = \alpha^2 m_e c^2$ and that
+        $a_0 = \hbar/(m_e c\alpha)$.
+
+  \item Convert $10.204$ eV to Ha and to Ry. What photon wavelength does it
+        correspond to ($hc = 1240$ eV\,nm)?
+
+  \item Compute the reduced-mass correction to the hydrogen $n=2\to n=1$ line
+        in eV. Compare with the Lamb shift of about $4.4\times10^{-6}$ eV for
+        the $2S_{1/2}$--$2P_{1/2}$ splitting; which is larger?
+
+  \item \textbf{Code test.} Put the conversion constants in one module with
+        the values above. Test that round-trips are exact to $10^{-12}$
+        (Ha$\to$eV$\to$Ha and Bohr$\to$m$\to$Bohr), and that the code's
+        hydrogen ground energy is $-0.5$ Ha and $-13.6057$ eV. Then run the
+        same solver with $m=1$ and with the reduced mass and check the ratio
+        is $0.9994556794$ to $10^{-9}$.
+\end{enumerate}
+
+\section{Where this sits in NSFS}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Item & Stage & Where it is used \\
+\midrule
+Atomic units & 4 onward & every solver, every output \\
+$c=1/\alpha$ & 6 & Dirac equation, spin--orbit \\
+Conversions & 4 & golden values in eV and Ha \\
+Reduced mass & later & isotope shift, beyond v1 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}

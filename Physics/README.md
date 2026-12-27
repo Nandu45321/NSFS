@@ -1,8 +1,14 @@
 # Physics
 
-* `01-schrodinger-radial` — Schrodinger equation, radial form (u(r) = r*R(r), with u(0) = 0)
-* `02-atomic-units` — Atomic units (Hartree, Bohr)
-* `03-angular-momentum` — Angular momentum, spherical harmonics
-* `04-dirac-equation` — Dirac equation, spinors, spin-orbit and fine structure
-* `05-kinetic-balance` — Kinetic balance (the fake-state fix)
-* `06-tdse-magnus` — Time-dependent Schrodinger equation, Magnus expansion
+One LaTeX note per topic. Each has motivation, definitions, theorems with short
+proofs, worked numeric examples, and five exercises; the last exercise is a
+code test.
+
+* `01-schrodinger-radial` — separation, u=rR, centrifugal term, exact Coulomb solution, nodes, finite box
+* `02-atomic-units` — Hartree/Bohr/time, c=1/α, conversions, reduced mass
+* `03-angular-momentum` — L²/Lz algebra, ladder operators, Y_lm, spin, CG, selection rules
+* `04-dirac-equation` — Dirac matrices, large/small split, κ, radial system, Sommerfeld formula, Lamb shift
+* `05-kinetic-balance` — unbounded spectrum, spurious states, kinetic balance, dual kinetic balance
+* `06-tdse-magnus` — propagator, unitarity, dipole gauges, Magnus 2nd/4th order, Rabi and driven atom
+
+Build one with `pdflatex <file>.tex` (run twice for references).

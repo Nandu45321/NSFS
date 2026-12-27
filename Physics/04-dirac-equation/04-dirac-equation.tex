@@ -1,0 +1,283 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\title{\textbf{The Dirac Equation}}
+\author{NSFS --- Physics 04}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+The Dirac equation is the relativistic electron equation that keeps a conserved
+probability density and is first order in time and space. This note sets up the
+Hamiltonian, the $4\times4$ matrices, the large/small splitting of the spinor,
+the free-particle spectrum, the central-field reduction to two radial equations
+with quantum number $\kappa$, and the exact Sommerfeld--Dirac energies that the
+code will be tested against. It says explicitly what Dirac does not give: the
+Lamb shift.
+\end{abstract}
+
+\tableofcontents
+
+\section{Why Dirac}
+
+The relativistic relation $E^2 = p^2c^2 + m^2c^4$ is second order in the
+derivatives. Squaring introduces solutions with negative norm, and the
+Klein--Gordon equation does not admit a positive probability density. Dirac's
+idea: a first-order equation in time \emph{and} space,
+\begin{equation}
+  \hat H_D = c\,\boldsymbol{\alpha}\cdot\hat{\mathbf p} + \beta m c^2 + V(r),
+  \qquad
+  i\partial_t\psi = \hat H_D\psi,
+  \label{eq:dirac}
+\end{equation}
+with matrices $\alpha_i,\beta$ chosen so that squaring gives the relativistic
+dispersion relation.
+
+\begin{theorem}[Clifford algebra]
+For \eqref{eq:dirac} to satisfy $H^2 = p^2c^2 + m^2c^4 + (\text{potential
+terms})$, the matrices must obey
+\[
+  \{\alpha_i,\alpha_j\} = 2\delta_{ij},\qquad
+  \{\alpha_i,\beta\} = 0,\qquad
+  \beta^2 = I .
+\]
+\end{theorem}
+
+\begin{proof}[Sketch]
+Expand $(c\,\alpha\cdot p + \beta mc^2)^2$ and require the cross terms
+$\alpha_i\alpha_j p_ip_j$ to reduce to $p^2$ using $p_ip_j=p_jp_i$; this forces
+the anticommutators. The smallest representation is $4\times4$.
+\end{proof}
+
+\section{The Dirac matrices}
+
+In the standard (Dirac) representation
+\[
+  \alpha_i = \begin{pmatrix}0&\sigma_i\\ \sigma_i&0\end{pmatrix},
+  \qquad
+  \beta = \begin{pmatrix}I&0\\0&-I\end{pmatrix},
+  \qquad i=x,y,z,
+\]
+where $\sigma_i$ are the Pauli matrices. Equivalently with gamma matrices
+$\gamma^0 = \beta$, $\gamma^i = \beta\alpha_i$, one has
+$\{\gamma^\mu,\gamma^\nu\}=2g^{\mu\nu}I$.
+
+The spinor has four components,
+\[
+  \psi = \begin{pmatrix}\phi\\ \chi\end{pmatrix},
+\]
+the upper pair $\phi$ the \emph{large} component and the lower pair $\chi$ the
+\emph{small} component in the nonrelativistic limit.
+
+\section{Free particle and negative energies}
+
+For $V=0$ and plane waves $e^{i\mathbf p\cdot\mathbf r}$ the eigenvalues of
+$\hat H_D$ are
+\[
+  E = \pm\sqrt{p^2c^2 + m^2c^4},
+\]
+each \emph{twice} degenerate (two spin states). The negative-energy branch is
+not optional: it is part of the spectrum, and it is the reason a naive
+variational method fails for the Dirac Hamiltonian (see
+\texttt{Physics/05}). In the Dirac sea picture the negative states are filled;
+the physical excitations of the vacuum are positrons.
+
+\section{The nonrelativistic limit and the small component}
+
+Write the Dirac equation in two-component blocks (with the rest energy
+$c^2$ separated as $E = c^2 + \varepsilon$):
+\begin{align*}
+  c\,\sigma\!\cdot\!p\,\chi &= (\varepsilon - V)\phi,\\
+  c\,\sigma\!\cdot\!p\,\phi &= (\varepsilon - V + 2c^2)\chi.
+\end{align*}
+Eliminating $\phi$ or $\chi$ gives the exact relativistic relation. In the
+nonrelativistic limit $\varepsilon-V\ll 2c^2$ the second equation gives
+\begin{equation}
+  \chi \approx \frac{\boldsymbol{\sigma}\cdot\mathbf p}{2c}\,\phi .
+  \label{eq:small}
+\end{equation}
+Equation \eqref{eq:small} is the seed of \emph{kinetic balance}: the small
+component is not independent of the large one, it is the momentum operator
+applied to it.
+
+\section{Central potentials and the quantum number $\kappa$}
+
+For a central potential $\hat H_D$ commutes with $\hat J^2$ and $\hat J_z$,
+where $\hat{\mathbf J} = \hat{\mathbf L} + \hat{\mathbf S}$. States are labelled
+by $j$ and $m_j$, but it is convenient to use the integer
+\[
+  \kappa = \pm\left(j+\tfrac12\right), \qquad j = |\kappa|-\tfrac12,
+\]
+which encodes $\ell$ as well:
+\[
+  \ell = \begin{cases}
+    \kappa, & \kappa>0,\\
+    -\kappa-1, & \kappa<0.
+  \end{cases}
+\]
+For example: $s_{1/2}$ has $\ell=0$, $j=\tfrac12$, $\kappa=-1$; $p_{1/2}$ has
+$\kappa=+1$; $p_{3/2}$ has $\kappa=-2$; $d_{3/2}$ has $\kappa=+2$.
+Each $\kappa$ level has $2j+1$ states.
+
+\section{Radial Dirac equations}
+
+Write the spinor in the central-field form
+\[
+  \psi = \frac1r
+  \begin{pmatrix} P(r)\,\Omega_{\kappa m}(\hat r)\\[2pt]
+  i\,Q(r)\,\Omega_{-\kappa m}(\hat r)\end{pmatrix},
+\]
+where $\Omega_{\kappa m}$ are spinor spherical harmonics. With
+$\varepsilon = E - c^2$ (energy relative to the rest mass) the Dirac equation
+becomes the two coupled first-order equations
+\begin{equation}
+  \frac{dP}{dr} + \frac{\kappa}{r}P
+  = \frac{2c^2 + \varepsilon - V(r)}{c}\,Q,
+  \label{eq:radP}
+\end{equation}
+\begin{equation}
+  \frac{dQ}{dr} - \frac{\kappa}{r}Q
+  = -\frac{\varepsilon - V(r)}{c}\,P .
+  \label{eq:radQ}
+\end{equation}
+Bound states require $P,Q\to0$ as $r\to0$ and $r\to\infty$; near the origin
+$P\sim r^{\gamma}$ with $\gamma=\sqrt{\kappa^2-(Z\alpha)^2}$, and for a
+Coulomb potential the Coulomb singularity is resolved by $\gamma$ rather than
+by an integer power.
+
+\begin{remark}
+The nonrelativistic limit is recovered by eliminating $Q$ from
+\eqref{eq:radP} using $\varepsilon-V\ll 2c^2$:
+$Q\approx \frac{1}{2c}(P'+\kappa P/r)$, which is the radial form of
+\eqref{eq:small}. Substituting $Q\approx (P'+\kappa P/r)/(2c)$ into \eqref{eq:radQ} gives, to
+leading order in $1/c$,
+\[
+  -\frac12 P'' + \left[\frac{\kappa(\kappa+1)}{2r^2}+V(r)\right]P
+  = \varepsilon P + O(c^{-2}).
+\]
+Since $\kappa(\kappa+1)=\ell(\ell+1)$ for the $\kappa\leftrightarrow\ell$ map
+above, this is the radial Schr\"odinger equation of \texttt{Physics/01}. The
+sign conventions of $\kappa$ and $\ell$ must be consistent: this is a common
+source of sign errors.
+\end{remark}
+
+\section{Spin--orbit coupling and fine structure}
+
+The Dirac equation predicts that the energy depends on $n$ and $j$, but not on
+$\ell$ separately: the spin--orbit coupling is built into the matrices, not
+added by hand. The exact Coulomb--Dirac energy is the Sommerfeld formula
+\begin{equation}
+  E_{nj} = c^2\left[1
+  + \frac{(Z\alpha)^2}{\left(n-j-\tfrac12
+  + \sqrt{(j+\tfrac12)^2-(Z\alpha)^2}\right)^2}\right]^{-1/2},
+  \label{eq:sommerfeld}
+\end{equation}
+with binding energy $E_{nj} - c^2$. Expanding in $(Z\alpha)^2$:
+\[
+  E_{nj} - c^2
+  = -\frac{Z^2}{2n^2}
+    -\frac{(Z\alpha)^2}{2n^3}\left(\frac{1}{j+\tfrac12}-\frac{3}{4n}\right)c^2
+    + O\!\left((Z\alpha)^6\right).
+\]
+The second term is the fine structure; the first is the Bohr energy. Because
+the correction depends on $n$ and $j$ only, $2s_{1/2}$ and $2p_{1/2}$ remain
+degenerate in Dirac theory, while $2p_{3/2}$ lies higher.
+
+\begin{example}[Hydrogen $1s$]
+For $Z=1$, $j=\tfrac12$, $n=1$: $n-j-\tfrac12=0$,
+$\sqrt{(j+\tfrac12)^2-(Z\alpha)^2}=\sqrt{1-\alpha^2}$, so
+\[
+  E_{1,1/2} = c^2\sqrt{1-\alpha^2}
+  \approx c^2\left(1-\frac{\alpha^2}{2}-\frac{\alpha^4}{8}\right).
+\]
+The binding energy is
+\[
+  0.5 + \frac{\alpha^2}{8}\ \text{Ha}
+  = 0.500006656\ \text{Ha} = 13.605874\ \text{eV},
+\]
+versus $13.605693$ eV at Bohr level: the relativistic shift is
+$1.81\times10^{-4}$ eV.
+\end{example}
+
+\begin{example}[Fine structure of $2p$]
+With $n=2$,
+\[
+  E_{2,1/2}-c^2 = -\frac18 - \frac{5\alpha^2}{128} + \cdots,\qquad
+  E_{2,3/2}-c^2 = -\frac18 - \frac{\alpha^2}{128} + \cdots,
+\]
+so the $2p_{3/2}-2p_{1/2}$ splitting is
+$\alpha^2/32\ \text{Ha}\approx 1.66\times10^{-6}$ Ha
+$\approx 4.53\times10^{-5}$ eV
+($10.95$ GHz, the hydrogen $2p$ fine-structure interval).
+\end{example}
+
+\section{What Dirac does not give: the Lamb shift}
+
+Dirac theory is exact for a one-electron central Coulomb field but ignores
+quantum electrodynamics. The Lamb shift---roughly $1057$ MHz for the hydrogen
+$2s_{1/2}$--$2p_{1/2}$ splitting---comes from the electron self-energy and
+vacuum polarisation, and removes the accidental Dirac degeneracy. It is a
+QED effect at order $\alpha^5 mc^2$ and is not the target of NSFS v1; if a
+computed $2s_{1/2}$ and $2p_{1/2}$ agree to $10^{-6}$ Ha while experiment
+shows a small gap, that is the expected signature rather than a bug.
+
+\section{Exercises}
+
+\begin{enumerate}[label=\textbf{Exercise \arabic*.}, leftmargin=*]
+  \item From the anticommutation relations, show that
+        $\alpha_i^2=I$ and $\beta^2=I$, and verify the standard
+        representation satisfies $\{\alpha_i,\alpha_j\}=2\delta_{ij}$.
+
+  \item Derive $\chi\approx (\boldsymbol{\sigma}\cdot\mathbf p)/(2c)\,\phi$
+        from the two-component equations. What is the next term in the
+        expansion?
+
+  \item For $\kappa=-1$ and $\kappa=+1$, give $j$ and $\ell$, and verify the
+        state counts $2j+1$ add up to the spin-orbit doublet.
+
+  \item Use the exact formula \eqref{eq:sommerfeld} to compute the
+        $2p_{3/2}-2p_{1/2}$ splitting in Ha and in eV for $Z=1$. Compare with
+        the expansion $\alpha^2/32$ Ha.
+
+  \item \textbf{Code test.} Solve the radial system \eqref{eq:radP}--\eqref{eq:radQ}
+        for hydrogen $1s_{1/2}$ with a B-spline basis and $c=1/\alpha$.
+        (a) Check the energy against \eqref{eq:sommerfeld} to $10^{-6}$ Ha.
+        (b) Check that $Q/P \approx -\alpha$ at large $r$ in the nonrelativistic
+        limit ($Q\approx(\sigma\cdot p/2c)\phi$).
+        (c) Repeat for $2p_{1/2}$ and $2p_{3/2}$ and check the splitting is
+        $\alpha^2/32$ Ha.
+\end{enumerate}
+
+\section{Where this sits in NSFS}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Item & Stage & Where it is used \\
+\midrule
+Dirac Hamiltonian, matrices & 6 & spin--orbit and fine structure \\
+large/small split & 6 & kinetic balance \\
+$\kappa$ and radial system & 6 & B-spline discretisation \\
+Sommerfeld formula & 6 & golden validation target \\
+Lamb shift & --- & out of scope, QED \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}
